@@ -27,11 +27,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796097184,
-        "narHash": "sha256-ODt8fCTzG7Ijfja5S9j9Ea9Gle0XJrbeVRwuCG58ut8=",
+        "lastModified": 1796352728,
+        "narHash": "sha256-WCJhx2FSyKfD6WUafVV0uQdMSzxHh6deihCY1P5zvRg=",
         "owner": "nix-darwin",
         "repo": "nix-darwin",
-        "rev": "1722c669c27ac41528d73e4933f4bbede026f34b",
+        "rev": "577bc862f3874459327c8b4cdf40c276c7e3f496",
         "type": "github"
       },
       "original": {
@@ -42,11 +42,11 @@
     },
     "den": {
       "locked": {
-        "lastModified": 1796319507,
-        "narHash": "sha256-Mg0qWRgRkCw7O6GvxMkkUYbBUyJXO2bFKvAkAmuiLSU=",
+        "lastModified": 1796340810,
+        "narHash": "sha256-SSOuZpWLCbkrn7aW0RhyUZwX4Ee1GqlsQYf4OtXQguE=",
         "owner": "denful",
         "repo": "den",
-        "rev": "6c91d9fcb90762940133087d09e15de02b25839d",
+        "rev": "34a03556065c7b37b5547a8c28b4e52e72c6b6e1",
         "type": "github"
       },
       "original": {
