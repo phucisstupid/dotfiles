@@ -286,9 +286,6 @@
               (bindKeyFlags "XF86AudioNext" (exec "${playerctl} next") {
                 locked = true;
               })
-              (bindModFlags "XF86AudioNext" (exec "${playerctl} next") {
-                long_press = true;
-              })
               (bindMod "XF86AudioNext" (exec "${playerctl} position 5+"))
 
               # Brightness Controls
@@ -369,7 +366,9 @@
               # Session & Power Controls
               (bindMod "SHIFT + E" "hl.dsp.exit()")
               (bindKey "CTRL + ALT + Delete" "hl.dsp.exit()")
-              (bindMod "SHIFT + P" ''hl.dsp.dpms({ action = "off" })'')
+              (bindModFlags "SHIFT + P" ''hl.dsp.dpms({ action = "toggle" })'' {
+                locked = true;
+              })
             ]
             ++ builtins.concatMap (n: [
               (bindMod (toString n) "focus_niri_workspace(${toString n})")
