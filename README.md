@@ -1,5 +1,7 @@
 ## Installation
 
+For the existing `lg-gram` host, follow the [local hardware setup](docs/lg-gram.md).
+
 Clone the repository:
 
 ```sh
@@ -43,6 +45,8 @@ Apply the flake for the new host.
 ```
 
 ## Usage
+
+For the existing `lg-gram` host, use the [local flake to apply changes and update](docs/lg-gram.md#updates).
 
 Apply the configuration for the current host.
 
