@@ -23,7 +23,7 @@ jobs:
       # Format
       - name: Format
         run: |
-          nix fmt
+          nix fmt --no-write-lock-file
           if ! git diff --quiet; then
             git commit -am "chore: format files"
             git pull --rebase origin "$GITHUB_REF_NAME"
@@ -32,6 +32,7 @@ jobs:
 
       # Update flake.lock
       - name: Update flake.lock
+        if: github.event_name != 'pull_request'
         run: |
           nix flake update
           if ! git diff --quiet; then
