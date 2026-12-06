@@ -41,6 +41,8 @@ nix --extra-experimental-features 'nix-command flakes' run nixpkgs#nh -- os buil
 nix --extra-experimental-features 'nix-command flakes' run nixpkgs#nh -- os switch "path:$local_flake" -H lg-gram
 ```
 
+## Updates
+
 For updates, pull the latest changes in the dotfiles checkout, then refresh the local flake's input:
 
 ```sh
