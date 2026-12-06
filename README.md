@@ -1,6 +1,8 @@
 ## Usage
 
-After cloning or moving the repo, apply this flake from the repo folder using [nh](https://github.com/nix-community/nh). For a fresh `lg-gram` checkout, follow the [local hardware setup](#lg-gram-local-hardware-setup) first.
+For `lg-gram` installs and updates, use the [local hardware setup](#lg-gram-local-hardware-setup).
+
+For other hosts, apply this flake from the repo folder using [nh](https://github.com/nix-community/nh) after cloning or moving the repo:
 
 ```sh
 ./dotfiles switch
@@ -46,9 +48,9 @@ sudo nix --extra-experimental-features 'nix-command flakes' run nixpkgs#nixos-fa
 sudo nixos-generate-config --show-hardware-config > "$local_flake/hardware-configuration.nix"
 ```
 
-Check that `hardware-configuration.nix` describes the laptop's intended mounts. If your installation keeps its mount settings in another module, use that module alongside the generated one.
+Check that `hardware-configuration.nix` describes the laptop's intended mounts. If your installation keeps its mount settings in another module, copy the relevant declarations into the local hardware module.
 
-Create `flake.nix` in the local directory. Replace `/absolute/path/to/dotfiles` with the value of `dotfiles_checkout` above:
+Create `flake.nix` in the local directory. Replace `/absolute/path/to/dotfiles` with the value of `dotfiles_checkout` above. If your EFI system partition is mounted somewhere other than `/boot`, uncomment `boot.loader.efi.efiSysMountPoint` and set it to the actual mount path so Limine installs to the right partition.
 
 ```nix
 {
@@ -60,6 +62,7 @@ Create `flake.nix` in the local directory. Replace `/absolute/path/to/dotfiles` 
         ./hardware-configuration.nix
         ({ lib, ... }: {
           hardware.facter.reportPath = lib.mkForce ./facter.json;
+          # boot.loader.efi.efiSysMountPoint = "/boot/efi";
         })
       ];
     };
@@ -67,14 +70,21 @@ Create `flake.nix` in the local directory. Replace `/absolute/path/to/dotfiles` 
 }
 ```
 
-Build the local configuration, then switch when the build succeeds:
+Build the local configuration, then switch when the build succeeds. These commands run `nh` through Nix so they also work before `nh` is installed on the laptop:
 
 ```sh
-nh os build "path:$local_flake" -H lg-gram
-nh os switch "path:$local_flake" -H lg-gram
+nix --extra-experimental-features 'nix-command flakes' run nixpkgs#nh -- os build "path:$local_flake" -H lg-gram
+nix --extra-experimental-features 'nix-command flakes' run nixpkgs#nh -- os switch "path:$local_flake" -H lg-gram
 ```
 
-After pulling updates in the dotfiles checkout, run `nix flake update dotfiles --flake "path:$local_flake"` before rebuilding. Both hardware files stay in the local flake directory.
+For updates, pull the latest changes in the dotfiles checkout, then refresh the local flake's input:
+
+```sh
+local_flake="$HOME/.config/lg-gram-nixos"
+nix --extra-experimental-features 'nix-command flakes' flake update dotfiles --flake "path:$local_flake"
+```
+
+Rerun the same local build and switch commands. Both hardware files stay in the local flake directory.
 
 ## Screenshots
 
