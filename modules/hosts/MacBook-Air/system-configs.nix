@@ -6,6 +6,14 @@
 
       homebrew = {
         enable = true;
+        greedyCasks = true;
+
+        onActivation = {
+          autoUpdate = true;
+          upgrade = true;
+          cleanup = "uninstall";
+          extraEnv.HOMEBREW_AUTO_UPDATE_SECS = "0";
+        };
 
         taps = [
           {
