@@ -22,10 +22,6 @@
             mini-surround.enable = true;
             yanky.enable = true;
           };
-          editor = {
-            dial.enable = true;
-            inc-rename.enable = true;
-          };
           lang = {
             nix.enable = true;
             python.enable = true;
