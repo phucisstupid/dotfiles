@@ -8,31 +8,15 @@ in
 {
   den.aspects.terminal = {
     default = {
-      wezterm = mkDefault "wezterm";
       kitty = mkDefault "kitty";
       ghostty = mkDefault "ghostty";
     };
-
-    wezterm = {
-      default = mkDefault "wezterm";
-      homeManager = {
-        programs.wezterm = {
-          enable = true;
-          settings = {
-            window_decorations = "RESIZE";
-            hide_tab_bar_if_only_one_tab = true;
-          };
-        };
-      };
-    };
-
     kitty = {
       default = mkDefault "kitty";
       homeManager = {
         programs.kitty = {
           enable = true;
           settings = {
-            hide_window_decorations = "titlebar-only";
             macos_option_as_alt = "yes";
           };
         };
@@ -50,7 +34,6 @@ in
             settings = {
               mouse-hide-while-typing = true;
               macos-option-as-alt = true;
-              macos-titlebar-style = "hidden";
             };
           };
         };
