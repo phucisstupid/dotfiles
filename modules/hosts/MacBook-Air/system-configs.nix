@@ -4,6 +4,37 @@
     darwin = {
       nix.enable = false; # for Determinate Nix
 
+      homebrew = {
+        enable = true;
+
+        taps = [
+          {
+            name = "lbjlaq/antigravity-manager";
+            clone_target = "https://github.com/lbjlaq/Antigravity-Manager";
+          }
+          {
+            name = "phucisstupid/tap";
+            trusted = true;
+          }
+        ];
+
+        casks = [
+          "antigravity"
+          "bruno"
+          "chatgpt"
+          "colemak-dh"
+          "google-chrome"
+          "hopper-disassembler"
+          "impactor"
+          "lbjlaq/antigravity-manager/antigravity-tools"
+          "lookaway"
+          "phucisstupid/tap/nocaps"
+          "phucisstupid/tap/openaway"
+          "protonvpn"
+          "t3-code"
+        ];
+      };
+
       security.pam.services.sudo_local = {
         touchIdAuth = true;
         reattach = true;
