@@ -1,6 +1,28 @@
 #!/bin/sh
 set -eu
 
+usage() {
+	printf '%s\n' 'Usage: dotfiles <command> [options]
+
+Commands:
+  switch           Apply this flake
+  update           Pull latest changes and switch
+  write-flake      Regenerate flake.nix
+  facter           Generate facter.json for the current host (Linux only)
+  install-nix      Install Nix with flakes enabled (macOS only)
+
+Options:
+  -h, --help       Show this help message
+  -H, --host HOST  Target host for switch, update, and facter (defaults to current short hostname)'
+}
+
+case "${1:-}" in
+help | -h | --help)
+	usage
+	exit 0
+	;;
+esac
+
 script_path=$(readlink -f -- "$0")
 cd "$(dirname "$script_path")"
 
@@ -68,23 +90,6 @@ do_switch() {
 	fi
 }
 
-usage() {
-	cat <<EOF
-Usage: dotfiles <command> [options]
-
-Commands:
-  switch           Apply this flake
-  update           Pull latest changes and switch
-  write-flake      Regenerate flake.nix
-  facter           Generate facter.json for the current host (Linux only)
-  install-nix      Install Nix with flakes enabled (macOS only)
-
-Options:
-  -h, --help       Show this help message
-  -H, --host HOST  Target host for switch, update, and facter (defaults to current short hostname)
-EOF
-}
-
 case "${1:-}" in
 switch | update | facter)
 	host=""
@@ -124,9 +129,6 @@ install-nix)
 		echo "Installing Nix..."
 		curl -sSfL https://artifacts.nixos.org/nix-installer | sh -s -- install --enable-flakes
 	fi
-	;;
-help | -h | --help)
-	usage
 	;;
 *)
 	usage >&2
