@@ -33,7 +33,6 @@
           "colemak-dh"
           "google-chrome"
           "hopper-disassembler"
-          "impactor"
           "lbjlaq/antigravity-manager/antigravity-tools"
           "lookaway"
           "phucisstupid/tap/nocaps"
