@@ -12,6 +12,10 @@ report="$test_dir/modules/hosts/selected-host/facter.json"
 mkdir -p "$stub_dir" "$(dirname "$report")"
 cp "$(dirname "$0")/../dotfiles" "$dotfiles"
 
+for flag in help -h --help; do
+	PATH="$test_dir/no-tools" "$dotfiles" "$flag" >/dev/null
+done
+
 cat >"$stub_dir/stub" <<'EOF'
 #!/bin/sh
 case "${0##*/}" in
