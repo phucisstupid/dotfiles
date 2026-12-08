@@ -159,50 +159,20 @@
               }
               // builtins.listToAttrs (
                 builtins.concatMap (n: [
-                  {
-                    name = "${mod}-${toString n}";
-                    value = "workspace ${toString n}";
-                  }
-                  {
-                    name = "${mod}-shift-${toString n}";
-                    value = "move-node-to-workspace ${toString n}";
-                  }
-                ]) (lib.range 1 5)
+                  (lib.nameValuePair "${mod}-${n}" "workspace ${n}")
+                  (lib.nameValuePair "${mod}-shift-${n}" "move-node-to-workspace ${n}")
+                ]) (map toString (lib.range 1 5))
               );
-              service.binding = {
-                "esc" = [ "mode main" ];
-                "b" = [
-                  "balance-sizes"
-                  "mode main"
-                ];
-                "r" = [
-                  "flatten-workspace-tree"
-                  "mode main"
-                ];
-                "f" = [
-                  "layout floating tiling"
-                  "mode main"
-                ];
-                "backspace" = [
-                  "close-all-windows-but-current"
-                  "mode main"
-                ];
-                "${mod}-shift-h" = [
-                  "join-with left"
-                  "mode main"
-                ];
-                "${mod}-shift-j" = [
-                  "join-with down"
-                  "mode main"
-                ];
-                "${mod}-shift-k" = [
-                  "join-with up"
-                  "mode main"
-                ];
-                "${mod}-shift-l" = [
-                  "join-with right"
-                  "mode main"
-                ];
+              service.binding = lib.mapAttrs (_: actions: actions ++ [ "mode main" ]) {
+                esc = [ ];
+                b = [ "balance-sizes" ];
+                r = [ "flatten-workspace-tree" ];
+                f = [ "layout floating tiling" ];
+                backspace = [ "close-all-windows-but-current" ];
+                "${mod}-shift-h" = [ "join-with left" ];
+                "${mod}-shift-j" = [ "join-with down" ];
+                "${mod}-shift-k" = [ "join-with up" ];
+                "${mod}-shift-l" = [ "join-with right" ];
               };
             };
           };

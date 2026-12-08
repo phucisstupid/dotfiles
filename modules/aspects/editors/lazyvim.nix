@@ -4,42 +4,38 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  den.aspects.editor.lazyvim = {
-    homeManager = {
-      imports = [ inputs.lazyvim-nix.homeManagerModules.default ];
+  den.aspects.editor.lazyvim.homeManager = {
+    imports = [ inputs.lazyvim-nix.homeManagerModules.default ];
 
-      programs.neovim = {
-        defaultEditor = true;
-        viAlias = true;
-      };
+    programs.neovim = {
+      defaultEditor = true;
+      viAlias = true;
+    };
 
-      programs.lazyvim = {
-        enable = true;
-        pluginSource = "nixpkgs";
-        extras = {
-          ai.copilot.enable = true;
-          coding = {
-            mini-surround.enable = true;
-            yanky.enable = true;
-          };
-          lang = {
-            nix.enable = true;
-            python.enable = true;
-            markdown.enable = true;
-          };
-          util.mini-hipatterns.enable = true;
+    programs.lazyvim = {
+      enable = true;
+      pluginSource = "nixpkgs";
+      extras = {
+        ai.copilot.enable = true;
+        coding = {
+          mini-surround.enable = true;
+          yanky.enable = true;
         };
-        plugins = {
-          colorscheme = ''
-            return {
-              "LazyVim/LazyVim",
-              opts = {
-                colorscheme = "catppuccin-nvim",
-              },
-            }
-          '';
+        lang = {
+          nix.enable = true;
+          python.enable = true;
+          markdown.enable = true;
         };
+        util.mini-hipatterns.enable = true;
       };
+      plugins.colorscheme = ''
+        return {
+          "LazyVim/LazyVim",
+          opts = {
+            colorscheme = "catppuccin-nvim",
+          },
+        }
+      '';
     };
   };
 }

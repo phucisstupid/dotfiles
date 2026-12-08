@@ -1,7 +1,8 @@
 _: {
   den.aspects.multiplexer = {
-    tmux = {
-      homeManager = { pkgs, ... }: {
+    tmux.homeManager =
+      { pkgs, ... }:
+      {
         programs = {
           tmux = {
             enable = true;
@@ -21,20 +22,13 @@ _: {
               set -ga terminal-overrides ",*:Tc"
             '';
           };
-          sesh = {
-            enable = true;
-          };
+          sesh.enable = true;
         };
       };
-    };
 
-    zellij = {
-      homeManager = {
-        programs.zellij = {
-          enable = true;
-          settings.show_startup_tips = false;
-        };
-      };
+    zellij.homeManager.programs.zellij = {
+      enable = true;
+      settings.show_startup_tips = false;
     };
   };
 }

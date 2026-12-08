@@ -1,7 +1,3 @@
 _: {
-  den.aspects.cli.carapace = {
-    homeManager = {
-      programs.carapace.enable = true;
-    };
-  };
+  den.aspects.cli.carapace.homeManager.programs.carapace.enable = true;
 }

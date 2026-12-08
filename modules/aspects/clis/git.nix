@@ -1,15 +1,13 @@
 _: {
   den.aspects.cli.git = { user, ... }: {
-    homeManager = {
-      programs.git = {
-        enable = true;
-        settings = {
-          user = {
-            name = user.fullName;
-            inherit (user) email;
-          };
-          init.defaultBranch = "main";
+    homeManager.programs.git = {
+      enable = true;
+      settings = {
+        user = {
+          name = user.fullName;
+          inherit (user) email;
         };
+        init.defaultBranch = "main";
       };
     };
   };
