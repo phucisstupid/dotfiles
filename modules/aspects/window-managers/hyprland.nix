@@ -25,32 +25,31 @@
         vicinae = lib.getExe config.programs.vicinae.package;
         playerctl = lib.getExe pkgs.playerctl;
         brightnessctl = lib.getExe pkgs.brightnessctl;
-        bindMod = key: action: {
-          _args = [
-            (lua ''mod .. " + ${key}"'')
-            (lua action)
-          ];
+        luaFunction = name: source: {
+          inherit name;
+          _var = lua source;
         };
-        bindModFlags = key: action: flags: {
-          _args = [
-            (lua ''mod .. " + ${key}"'')
-            (lua action)
-            flags
-          ];
-        };
-        bindKey = key: action: {
+        modKey = key: lua ''mod .. " + ${key}"'';
+        bindArgs = key: action: extraArgs: {
           _args = [
             key
             (lua action)
-          ];
+          ]
+          ++ extraArgs;
         };
-        bindKeyFlags = key: action: flags: {
-          _args = [
-            key
-            (lua action)
-            flags
-          ];
+        bindKey = key: action: bindArgs key action [ ];
+        bindMod = key: bindKey (modKey key);
+        bindKeyFlags =
+          key: action: flags:
+          bindArgs key action [ flags ];
+        bindModFlags = key: bindKeyFlags (modKey key);
+        locked = {
+          locked = true;
         };
+        repeating = {
+          repeating = true;
+        };
+        lockedRepeating = locked // repeating;
       in
       lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
         wayland.windowManager.hyprland = {
@@ -58,129 +57,101 @@
           settings = {
             mod._var = "SUPER";
 
-            "01_send_shortcut_once" = {
-              name = "send_shortcut_once";
-              _var = lua ''
-                function(mods, key)
-                  return function()
-                    hl.dispatch(hl.dsp.send_key_state({ mods = mods, key = key, state = "down" }))
+            "01_send_shortcut_once" = luaFunction "send_shortcut_once" ''
+              function(mods, key)
+                return function()
+                  hl.dispatch(hl.dsp.send_key_state({ mods = mods, key = key, state = "down" }))
 
-                    hl.timer(function()
-                      hl.dispatch(hl.dsp.send_key_state({ mods = mods, key = key, state = "up" }))
-                    end, { timeout = 50, type = "oneshot" })
+                  hl.timer(function()
+                    hl.dispatch(hl.dsp.send_key_state({ mods = mods, key = key, state = "up" }))
+                  end, { timeout = 50, type = "oneshot" })
+                end
+              end
+            '';
+
+            "02_active_window_is_terminal" = luaFunction "active_window_is_terminal" ''
+              function()
+                local window = hl.get_active_window()
+                for _, tag in ipairs(window and window.tags or {}) do
+                  if tag:gsub("%*$", "") == "terminal" then
+                    return true
                   end
                 end
-              '';
-            };
 
-            "02_active_window_is_terminal" = {
-              name = "active_window_is_terminal";
-              _var = lua ''
-                function()
-                  local window = hl.get_active_window()
-                  if not window then
-                    return false
-                  end
+                return false
+              end
+            '';
 
-                  for _, tag in ipairs(window.tags or {}) do
-                    if tag:gsub("%*$", "") == "terminal" then
-                      return true
+            "03_terminal_aware_shortcut" = luaFunction "terminal_aware_shortcut" ''
+              function(key)
+                return function()
+                  local mods = active_window_is_terminal() and "CTRL SHIFT" or "CTRL"
+                  send_shortcut_once(mods, key)()
+                end
+              end
+            '';
+
+            "04_niri_workspace_target" = luaFunction "niri_workspace_target" ''
+              function(n)
+                local ids = {}
+                for _, ws in ipairs(hl.get_workspaces() or {}) do
+                  if ws.id and ws.id > 0 then
+                    local wins = hl.get_workspace_windows(ws)
+                    if wins and #wins > 0 then
+                      table.insert(ids, ws.id)
                     end
                   end
-
-                  return false
                 end
-              '';
-            };
+                table.sort(ids)
+                if n <= #ids then
+                  return ids[n]
+                end
+                return (ids[#ids] or 0) + 1
+              end
+            '';
 
-            "03_universal_clipboard_shortcut" = {
-              name = "universal_clipboard_shortcut";
-              _var = lua ''
-                function(default_mods, default_key, terminal_mods, terminal_key)
-                  return function()
-                    if active_window_is_terminal() then
-                      send_shortcut_once(terminal_mods, terminal_key)()
-                    else
-                      send_shortcut_once(default_mods, default_key)()
-                    end
+            "05_focus_niri_workspace" = luaFunction "focus_niri_workspace" ''
+              function(n)
+                return function()
+                  hl.dispatch(hl.dsp.focus({ workspace = niri_workspace_target(n) }))
+                end
+              end
+            '';
+
+            "06_move_to_niri_workspace" = luaFunction "move_to_niri_workspace" ''
+              function(n)
+                return function()
+                  hl.dispatch(hl.dsp.window.move({ workspace = niri_workspace_target(n), follow = true }))
+                end
+              end
+            '';
+
+            "07_focus_edge_column" = luaFunction "focus_edge_column" ''
+              function(direction)
+                return function()
+                  local workspace = hl.get_active_special_workspace() or hl.get_active_workspace()
+                  if not workspace then
+                    return
                   end
-                end
-              '';
-            };
 
-            "04_niri_workspace_target" = {
-              name = "niri_workspace_target";
-              _var = lua ''
-                function(n)
-                  local ids = {}
-                  for _, ws in ipairs(hl.get_workspaces() or {}) do
-                    if ws.id and ws.id > 0 then
-                      local wins = hl.get_workspace_windows(ws)
-                      if wins and #wins > 0 then
-                        table.insert(ids, ws.id)
+                  local target, edge
+                  for _, window in ipairs(hl.get_workspace_windows(workspace)) do
+                    local layout = window.layout
+                    local column = layout and layout.column
+                    if column and not window.hidden then
+                      local index = direction * column.index
+                      if not edge or index > edge or (index == edge and window.active) then
+                        target, edge = window, index
                       end
                     end
                   end
-                  table.sort(ids)
-                  if n <= #ids then
-                    return ids[n]
-                  end
-                  return (ids[#ids] or 0) + 1
-                end
-              '';
-            };
 
-            "05_focus_niri_workspace" = {
-              name = "focus_niri_workspace";
-              _var = lua ''
-                function(n)
-                  return function()
-                    hl.dispatch(hl.dsp.focus({ workspace = niri_workspace_target(n) }))
+                  if target then
+                    hl.dispatch(hl.dsp.focus({ window = target }))
                   end
                 end
-              '';
-            };
-
-            "06_move_to_niri_workspace" = {
-              name = "move_to_niri_workspace";
-              _var = lua ''
-                function(n)
-                  return function()
-                    hl.dispatch(hl.dsp.window.move({ workspace = niri_workspace_target(n), follow = true }))
-                  end
-                end
-              '';
-            };
-
-            "07_focus_edge_column" = {
-              name = "focus_edge_column";
-              _var = lua ''
-                function(direction)
-                  return function()
-                    local workspace = hl.get_active_special_workspace() or hl.get_active_workspace()
-                    if not workspace then
-                      return
-                    end
-
-                    local target, edge
-                    for _, window in ipairs(hl.get_workspace_windows(workspace)) do
-                      local layout = window.layout
-                      local column = layout and layout.column
-                      if column and not window.hidden then
-                        local index = direction * column.index
-                        if not edge or index > edge or (index == edge and window.active) then
-                          target, edge = window, index
-                        end
-                      end
-                    end
-
-                    if target then
-                      hl.dispatch(hl.dsp.focus({ window = target }))
-                    end
-                  end
-                end
-              '';
-            };
+              end
+            '';
 
             window_rule = [
               {
@@ -242,64 +213,40 @@
 
               # Universal Shortcuts (Omarchy)
               (bindMod "A" ''send_shortcut_once("CTRL", "A")'')
-              (bindMod "C" ''universal_clipboard_shortcut("CTRL", "C", "CTRL SHIFT", "C")'')
-              (bindMod "V" ''universal_clipboard_shortcut("CTRL", "V", "CTRL SHIFT", "V")'')
+              (bindMod "C" ''terminal_aware_shortcut("C")'')
+              (bindMod "V" ''terminal_aware_shortcut("V")'')
               (bindMod "X" ''send_shortcut_once("CTRL", "X")'')
               (bindMod "Z" ''send_shortcut_once("CTRL", "Z")'')
               (bindMod "SHIFT + Z" ''send_shortcut_once("CTRL SHIFT", "Z")'')
-              (bindMod "T" ''universal_clipboard_shortcut("CTRL", "T", "CTRL SHIFT", "T")'')
-              (bindMod "N" ''universal_clipboard_shortcut("CTRL", "N", "CTRL SHIFT", "N")'')
+              (bindMod "T" ''terminal_aware_shortcut("T")'')
+              (bindMod "N" ''terminal_aware_shortcut("N")'')
               (bindMod "CTRL + V" (exec "${vicinae} deeplink vicinae://launch/clipboard/history"))
 
               # Audio & Media Controls
-              (bindKeyFlags "XF86AudioRaiseVolume"
-                ''hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+ -l 1.0")''
-                {
-                  repeating = true;
-                  locked = true;
-                }
+              (bindKeyFlags "XF86AudioRaiseVolume" (exec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+ -l 1.0")
+                lockedRepeating
               )
-              (bindKeyFlags "XF86AudioLowerVolume"
-                ''hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")''
-                {
-                  repeating = true;
-                  locked = true;
-                }
+              (bindKeyFlags "XF86AudioLowerVolume" (exec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")
+                lockedRepeating
               )
-              (bindKeyFlags "XF86AudioMute" ''hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")'' {
-                locked = true;
-              })
-              (bindKeyFlags "XF86AudioMicMute" ''hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")''
-                {
-                  locked = true;
-                }
-              )
-              (bindKeyFlags "XF86AudioPlay" (exec "${playerctl} play-pause") {
-                locked = true;
-              })
-              (bindKeyFlags "XF86AudioStop" (exec "${playerctl} stop") {
-                locked = true;
-              })
-              (bindKeyFlags "XF86AudioPrev" (exec "${playerctl} previous") {
-                locked = true;
-              })
-              (bindKeyFlags "XF86AudioNext" (exec "${playerctl} next") {
-                locked = true;
-              })
+              (bindKeyFlags "XF86AudioMute" (exec "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle") locked)
+              (bindKeyFlags "XF86AudioMicMute" (exec "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle") locked)
+              (bindKeyFlags "XF86AudioPlay" (exec "${playerctl} play-pause") locked)
+              (bindKeyFlags "XF86AudioStop" (exec "${playerctl} stop") locked)
+              (bindKeyFlags "XF86AudioPrev" (exec "${playerctl} previous") locked)
+              (bindKeyFlags "XF86AudioNext" (exec "${playerctl} next") locked)
               (bindMod "XF86AudioNext" (exec "${playerctl} position 5+"))
 
               # Brightness Controls
-              (bindKeyFlags "XF86MonBrightnessUp" (exec "${brightnessctl} --class=backlight set +5%") {
-                repeating = true;
-                locked = true;
-              })
-              (bindKeyFlags "XF86MonBrightnessDown" (exec "${brightnessctl} --class=backlight set 5%-") {
-                repeating = true;
-                locked = true;
-              })
+              (bindKeyFlags "XF86MonBrightnessUp" (exec "${brightnessctl} --class=backlight set +5%")
+                lockedRepeating
+              )
+              (bindKeyFlags "XF86MonBrightnessDown" (exec "${brightnessctl} --class=backlight set 5%-")
+                lockedRepeating
+              )
 
               # Close Tab / Quit Window
-              (bindMod "W" ''universal_clipboard_shortcut("CTRL", "W", "CTRL SHIFT", "W")'')
+              (bindMod "W" ''terminal_aware_shortcut("W")'')
               (bindMod "Q" "hl.dsp.window.close()")
 
               # Column & Window Focus
@@ -350,50 +297,40 @@
               (bindMod "SHIFT + F" ''hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" })'')
               (bindMod "CTRL + C" ''hl.dsp.layout("fit active")'')
               (bindMod "SHIFT + C" ''hl.dsp.layout("fit visible")'')
-              (bindModFlags "Minus" ''hl.dsp.layout("colresize -0.1")'' {
-                repeating = true;
-              })
-              (bindModFlags "Equal" ''hl.dsp.layout("colresize +0.1")'' {
-                repeating = true;
-              })
-              (bindModFlags "SHIFT + Minus" "hl.dsp.window.resize({ x = 0, y = -100, relative = true })" {
-                repeating = true;
-              })
-              (bindModFlags "SHIFT + Equal" "hl.dsp.window.resize({ x = 0, y = 100, relative = true })" {
-                repeating = true;
-              })
+              (bindModFlags "Minus" ''hl.dsp.layout("colresize -0.1")'' repeating)
+              (bindModFlags "Equal" ''hl.dsp.layout("colresize +0.1")'' repeating)
+              (bindModFlags "SHIFT + Minus" "hl.dsp.window.resize({ x = 0, y = -100, relative = true })"
+                repeating
+              )
+              (bindModFlags "SHIFT + Equal" "hl.dsp.window.resize({ x = 0, y = 100, relative = true })" repeating)
 
               # Session & Power Controls
               (bindMod "SHIFT + E" "hl.dsp.exit()")
               (bindKey "CTRL + ALT + Delete" "hl.dsp.exit()")
-              (bindModFlags "SHIFT + P" ''hl.dsp.dpms({ action = "toggle" })'' {
-                locked = true;
-              })
+              (bindModFlags "SHIFT + P" ''hl.dsp.dpms({ action = "toggle" })'' locked)
             ]
             ++ builtins.concatMap (n: [
-              (bindMod (toString n) "focus_niri_workspace(${toString n})")
-              (bindMod "SHIFT + ${toString n}" "move_to_niri_workspace(${toString n})")
-            ]) (lib.range 1 9);
+              (bindMod n "focus_niri_workspace(${n})")
+              (bindMod "SHIFT + ${n}" "move_to_niri_workspace(${n})")
+            ]) (map toString (lib.range 1 9));
           };
         };
       };
 
-    hyprpolkitagent = {
-      homeManager =
+    hyprpolkitagent.homeManager =
+      {
+        lib,
+        options,
+        pkgs,
+        ...
+      }:
+      lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
         {
-          lib,
-          options,
-          pkgs,
-          ...
-        }:
-        lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
-          {
-            services.hyprpolkitagent.enable = true;
-          }
-          // lib.optionalAttrs (options ? catppuccin.hyprtoolkit.enable) {
-            catppuccin.hyprtoolkit.enable = true;
-          }
-        );
-    };
+          services.hyprpolkitagent.enable = true;
+        }
+        // lib.optionalAttrs (options ? catppuccin.hyprtoolkit.enable) {
+          catppuccin.hyprtoolkit.enable = true;
+        }
+      );
   };
 }

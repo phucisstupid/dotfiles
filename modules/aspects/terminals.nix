@@ -4,27 +4,24 @@ let
     includes = [ den.aspects.terminal.${name} ];
     homeManager.home.sessionVariables.TERMINAL = name;
   };
+  defaults = {
+    kitty = mkDefault "kitty";
+    ghostty = mkDefault "ghostty";
+  };
 in
 {
   den.aspects.terminal = {
-    default = {
-      kitty = mkDefault "kitty";
-      ghostty = mkDefault "ghostty";
-    };
+    default = defaults;
     kitty = {
-      default = mkDefault "kitty";
-      homeManager = {
-        programs.kitty = {
-          enable = true;
-          settings = {
-            macos_option_as_alt = "yes";
-          };
-        };
+      default = defaults.kitty;
+      homeManager.programs.kitty = {
+        enable = true;
+        settings.macos_option_as_alt = "yes";
       };
     };
 
     ghostty = {
-      default = mkDefault "ghostty";
+      default = defaults.ghostty;
       homeManager =
         { pkgs, ... }:
         {

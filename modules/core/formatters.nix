@@ -5,9 +5,7 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  imports = [
-    inputs.treefmt-nix.flakeModule
-  ];
+  imports = [ inputs.treefmt-nix.flakeModule ];
 
   perSystem.treefmt = {
     programs = {

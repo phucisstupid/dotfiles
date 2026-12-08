@@ -56,9 +56,7 @@
               ];
             };
 
-            system_info = {
-              indicators = [ "Cpu" ];
-            };
+            system_info.indicators = [ "Cpu" ];
 
             settings = {
               indicators = [

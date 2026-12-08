@@ -121,9 +121,7 @@ write-flake)
 install-nix)
 	if [ "$(uname)" != "Darwin" ]; then
 		echo "install-nix is only supported on macOS."
-		exit 0
-	fi
-	if command -v nix >/dev/null 2>&1; then
+	elif command -v nix >/dev/null 2>&1; then
 		echo "Nix is already installed."
 	else
 		echo "Installing Nix..."

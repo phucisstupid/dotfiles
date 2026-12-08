@@ -31,13 +31,11 @@
         xdg.enable = true;
       };
 
-      os = {
-        home-manager = {
-          useUserPackages = true;
-          useGlobalPkgs = true;
-          backupFileExtension = "backup";
-          overwriteBackup = true;
-        };
+      os.home-manager = {
+        useUserPackages = true;
+        useGlobalPkgs = true;
+        backupFileExtension = "backup";
+        overwriteBackup = true;
       };
 
       includes = with den.batteries; [
@@ -46,10 +44,21 @@
       ];
     };
 
-    schema = {
-      host.includes = [ den.batteries.user-aspects ];
-      # enable homeManager as default for all users
-      user.classes = lib.mkDefault [ "homeManager" ];
-    };
+    aspects.cloudflare-dns =
+      let
+        servers = [
+          "1.1.1.1"
+          "1.0.0.1"
+          "2606:4700:4700::1111"
+          "2606:4700:4700::1001"
+        ];
+      in
+      {
+        darwin.networking.dns = servers;
+        nixos.networking.nameservers = servers;
+      };
+
+    schema.host.includes = [ den.batteries.user-aspects ];
+    schema.user.classes = lib.mkDefault [ "homeManager" ];
   };
 }

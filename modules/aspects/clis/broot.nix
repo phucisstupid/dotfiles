@@ -1,9 +1,3 @@
 _: {
-  den.aspects.cli.broot = {
-    homeManager = {
-      programs.broot = {
-        enable = true;
-      };
-    };
-  };
+  den.aspects.cli.broot.homeManager.programs.broot.enable = true;
 }

@@ -4,6 +4,13 @@
       { pkgs, ... }:
       let
         noctalia = lib.getExe pkgs.noctalia;
+        noctaliaCommand = action: "${noctalia} msg ${action}";
+        titledBind = title: action: action // { _props.hotkey-overlay-title = title; };
+        noctaliaBind = title: action: titledBind title { spawn-sh = noctaliaCommand action; };
+        wheelBind = action: {
+          _props.cooldown-ms = 150;
+          ${action} = { };
+        };
       in
       lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
         home.packages = [ pkgs.capitaine-cursors ];
@@ -37,13 +44,8 @@
               saturation = 1.0;
             };
 
-            debug = {
-              honor-xdg-activation-with-invalid-serial = { };
-            };
-
-            hotkey-overlay = {
-              skip-at-startup = { };
-            };
+            debug.honor-xdg-activation-with-invalid-serial = { };
+            hotkey-overlay.skip-at-startup = { };
 
             # Input Configuration
             input = {
@@ -79,88 +81,18 @@
               "Mod+Shift+Escape".show-hotkey-overlay = { };
 
               # Applications
-              "Mod+Return" = {
-                _props.hotkey-overlay-title = "Open Terminal: Alacritty";
-                spawn = lib.getExe pkgs.alacritty;
-              };
-              "Mod+B" = {
-                _props.hotkey-overlay-title = "Open Browser: firefox";
-                spawn = lib.getExe pkgs.firefox;
-              };
+              "Mod+Return" = titledBind "Open Terminal: Alacritty" { spawn = lib.getExe pkgs.alacritty; };
+              "Mod+B" = titledBind "Open Browser: firefox" { spawn = lib.getExe pkgs.firefox; };
 
               # Noctalia
-              "Mod+Shift+Return" = {
-                _props.hotkey-overlay-title = "Open Wallpaper Selector: noctalia wallpaper toggle";
-                spawn-sh = "${noctalia} msg panel-toggle wallpaper";
-              };
-              "Mod+S" = {
-                _props.hotkey-overlay-title = "Open Control Center";
-                spawn-sh = "${noctalia} msg panel-toggle control-center";
-              };
-              "Mod+Shift+S" = {
-                _props.hotkey-overlay-title = "Open Settings: noctalia settings";
-                spawn-sh = "${noctalia} msg settings-toggle";
-              };
-              "Mod+Ctrl+Return" = {
-                _props.hotkey-overlay-title = "Open App Launcher: noctalia launcher";
-                spawn-sh = "${noctalia} msg panel-toggle launcher";
-              };
-              "Mod+Alt+L" = {
-                _props.hotkey-overlay-title = "Lock Screen";
-                spawn-sh = "${noctalia} msg session lock";
-              };
-              "Mod+Shift+Q" = {
-                _props.hotkey-overlay-title = "Session Menu";
-                spawn-sh = "${noctalia} msg panel-toggle session";
-              };
-              "Mod+E" = {
-                _props.hotkey-overlay-title = "File Manager: Nautilus";
-                spawn = lib.getExe pkgs.nautilus;
-              };
-
-              # Media Controls
-              "XF86AudioRaiseVolume" = {
-                _props.allow-when-locked = true;
-                spawn-sh = "${noctalia} msg volume-up";
-              };
-              "XF86AudioLowerVolume" = {
-                _props.allow-when-locked = true;
-                spawn-sh = "${noctalia} msg volume-down";
-              };
-              "XF86AudioMute" = {
-                _props.allow-when-locked = true;
-                spawn-sh = "${noctalia} msg volume-mute";
-              };
-              "XF86AudioMicMute" = {
-                _props.allow-when-locked = true;
-                spawn-sh = "${noctalia} msg mic-mute";
-              };
-              "XF86AudioNext" = {
-                _props.allow-when-locked = true;
-                spawn-sh = "${noctalia} msg media next";
-              };
-              "XF86AudioPrev" = {
-                _props.allow-when-locked = true;
-                spawn-sh = "${noctalia} msg media previous";
-              };
-              "XF86AudioPlay" = {
-                _props.allow-when-locked = true;
-                spawn-sh = "${noctalia} msg media toggle";
-              };
-              "XF86AudioPause" = {
-                _props.allow-when-locked = true;
-                spawn-sh = "${noctalia} msg media toggle";
-              };
-
-              # Brightness Controls
-              "XF86MonBrightnessUp" = {
-                _props.allow-when-locked = true;
-                spawn-sh = "${noctalia} msg brightness-up";
-              };
-              "XF86MonBrightnessDown" = {
-                _props.allow-when-locked = true;
-                spawn-sh = "${noctalia} msg brightness-down";
-              };
+              "Mod+Shift+Return" =
+                noctaliaBind "Open Wallpaper Selector: noctalia wallpaper toggle" "panel-toggle wallpaper";
+              "Mod+S" = noctaliaBind "Open Control Center" "panel-toggle control-center";
+              "Mod+Shift+S" = noctaliaBind "Open Settings: noctalia settings" "settings-toggle";
+              "Mod+Ctrl+Return" = noctaliaBind "Open App Launcher: noctalia launcher" "panel-toggle launcher";
+              "Mod+Alt+L" = noctaliaBind "Lock Screen" "session lock";
+              "Mod+Shift+Q" = noctaliaBind "Session Menu" "panel-toggle session";
+              "Mod+E" = titledBind "File Manager: Nautilus" { spawn = lib.getExe pkgs.nautilus; };
 
               # Window Movement and Focus
               "Mod+Q".close-window = { };
@@ -212,22 +144,10 @@
               "Mod+Ctrl+R".reset-window-height = { };
 
               # Workspace Switching
-              "Mod+WheelScrollDown" = {
-                _props.cooldown-ms = 150;
-                focus-workspace-down = { };
-              };
-              "Mod+WheelScrollUp" = {
-                _props.cooldown-ms = 150;
-                focus-workspace-up = { };
-              };
-              "Mod+Ctrl+WheelScrollDown" = {
-                _props.cooldown-ms = 150;
-                move-column-to-workspace-down = { };
-              };
-              "Mod+Ctrl+WheelScrollUp" = {
-                _props.cooldown-ms = 150;
-                move-column-to-workspace-up = { };
-              };
+              "Mod+WheelScrollDown" = wheelBind "focus-workspace-down";
+              "Mod+WheelScrollUp" = wheelBind "focus-workspace-up";
+              "Mod+Ctrl+WheelScrollDown" = wheelBind "move-column-to-workspace-down";
+              "Mod+Ctrl+WheelScrollUp" = wheelBind "move-column-to-workspace-up";
 
               "Mod+WheelScrollRight".focus-column-right = { };
               "Mod+WheelScrollLeft".focus-column-left = { };
@@ -276,52 +196,59 @@
                 toggle-overview = { };
               };
             }
+            //
+              lib.mapAttrs
+                (_: action: {
+                  _props.allow-when-locked = true;
+                  spawn-sh = noctaliaCommand action;
+                })
+                {
+                  # Media Controls
+                  XF86AudioRaiseVolume = "volume-up";
+                  XF86AudioLowerVolume = "volume-down";
+                  XF86AudioMute = "volume-mute";
+                  XF86AudioMicMute = "mic-mute";
+                  XF86AudioNext = "media next";
+                  XF86AudioPrev = "media previous";
+                  XF86AudioPlay = "media toggle";
+                  XF86AudioPause = "media toggle";
+
+                  # Brightness Controls
+                  XF86MonBrightnessUp = "brightness-up";
+                  XF86MonBrightnessDown = "brightness-down";
+                }
             // builtins.listToAttrs (
               builtins.concatMap (n: [
-                {
-                  name = "Mod+${toString n}";
-                  value.focus-workspace = n;
-                }
-                {
-                  name = "Mod+Shift+${toString n}";
-                  value.move-column-to-workspace = n;
-                }
+                (lib.nameValuePair "Mod+${toString n}" { focus-workspace = n; })
+                (lib.nameValuePair "Mod+Shift+${toString n}" { move-column-to-workspace = n; })
               ]) (lib.range 1 9)
             );
 
             # Window & Layer Rules
-            _children = [
-              {
-                window-rule = {
+            _children =
+              map (window-rule: { inherit window-rule; }) [
+                {
                   geometry-corner-radius = 20;
                   clip-to-geometry = true;
-                };
-              }
-              {
-                window-rule = {
+                }
+                {
                   background-effect = {
                     blur = true;
                     xray = false;
                   };
-                };
-              }
-              {
-                window-rule = {
+                }
+                {
                   match._props.app-id = "dev.noctalia.Noctalia";
                   open-floating = true;
                   default-column-width.fixed = 1080;
                   default-window-height.fixed = 920;
-                };
-              }
-              {
-                window-rule = {
+                }
+                {
                   match._props.app-id = "steam";
                   exclude._props.title = "^[Ss]team$";
                   open-floating = true;
-                };
-              }
-              {
-                window-rule = {
+                }
+                {
                   match._props = {
                     app-id = "steam";
                     title = "^notificationtoasts_\\d+_desktop$";
@@ -332,21 +259,18 @@
                     relative-to = "bottom-right";
                   };
                   open-focused = false;
-                };
-              }
-              {
-                layer-rule = {
+                }
+              ]
+              ++ map (layer-rule: { inherit layer-rule; }) [
+                {
                   match._props.namespace = "^noctalia-wallpaper";
                   place-within-backdrop = true;
-                };
-              }
-              {
-                layer-rule = {
+                }
+                {
                   match._props.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd)$";
                   background-effect.xray = false;
-                };
-              }
-            ];
+                }
+              ];
           };
         };
       };

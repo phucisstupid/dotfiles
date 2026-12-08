@@ -9,27 +9,16 @@
         package ? null,
       }:
       let
-        hasSize = size != null;
+        inherit (lib) mkDefault mkIf optionalAttrs;
+        defaultName = mkDefault name;
+        defaultSizes = keys: optionalAttrs (size != null) (lib.genAttrs keys (_: mkDefault size));
         resolvePkg = pkgs: if builtins.isFunction package then package pkgs else package;
+        fontPackages = pkg: mkIf (pkg != null) [ pkg ];
+        systemFonts = { pkgs, ... }: { fonts.packages = fontPackages (resolvePkg pkgs); };
       in
       {
-        nixos =
-          { pkgs, ... }:
-          let
-            pkg = resolvePkg pkgs;
-          in
-          {
-            fonts.packages = lib.mkIf (pkg != null) [ pkg ];
-          };
-
-        darwin =
-          { pkgs, ... }:
-          let
-            pkg = resolvePkg pkgs;
-          in
-          {
-            fonts.packages = lib.mkIf (pkg != null) [ pkg ];
-          };
+        nixos = systemFonts;
+        darwin = systemFonts;
 
         homeManager =
           {
@@ -41,61 +30,41 @@
             pkg = resolvePkg pkgs;
           in
           {
-            home.packages = lib.mkIf (pkg != null) [ pkg ];
+            home.packages = fontPackages pkg;
 
             fonts.fontconfig = {
-              enable = lib.mkDefault true;
+              enable = mkDefault true;
               defaultFonts.monospace = [ name ];
             };
 
             programs = {
-              ashell.settings.appearance.font_name = lib.mkIf config.programs.ashell.enable (lib.mkDefault name);
+              ashell.settings.appearance.font_name = mkIf config.programs.ashell.enable defaultName;
 
-              ghostty.settings = lib.mkIf config.programs.ghostty.enable (
-                {
-                  font-family = lib.mkDefault name;
-                }
-                // lib.optionalAttrs hasSize {
-                  font-size = lib.mkDefault size;
-                }
+              ghostty.settings = mkIf config.programs.ghostty.enable (
+                { font-family = defaultName; } // defaultSizes [ "font-size" ]
               );
 
-              kitty.font = lib.mkIf config.programs.kitty.enable (
+              kitty.font = mkIf config.programs.kitty.enable (
                 {
-                  name = lib.mkDefault name;
+                  name = defaultName;
                 }
-                // lib.optionalAttrs hasSize {
-                  size = lib.mkDefault size;
-                }
-                // lib.optionalAttrs (pkg != null) {
-                  package = lib.mkDefault pkg;
-                }
+                // defaultSizes [ "size" ]
+                // optionalAttrs (pkg != null) { package = mkDefault pkg; }
               );
 
-              wezterm.settings = lib.mkIf config.programs.wezterm.enable (
+              zed-editor.userSettings = mkIf config.programs.zed-editor.enable (
                 {
-                  font = lib.mkDefault (lib.generators.mkLuaInline "wezterm.font(${lib.generators.toLua { } name})");
-                }
-                // lib.optionalAttrs hasSize {
-                  font_size = lib.mkDefault size;
-                }
-              );
-
-              zed-editor.userSettings = lib.mkIf config.programs.zed-editor.enable (
-                {
-                  buffer_font_family = lib.mkDefault name;
-                  ui_font_family = lib.mkDefault name;
+                  buffer_font_family = defaultName;
+                  ui_font_family = defaultName;
                   terminal = {
-                    font_family = lib.mkDefault name;
+                    font_family = defaultName;
                   }
-                  // lib.optionalAttrs hasSize {
-                    font_size = lib.mkDefault size;
-                  };
+                  // defaultSizes [ "font_size" ];
                 }
-                // lib.optionalAttrs hasSize {
-                  buffer_font_size = lib.mkDefault size;
-                  ui_font_size = lib.mkDefault size;
-                }
+                // defaultSizes [
+                  "buffer_font_size"
+                  "ui_font_size"
+                ]
               );
             };
           };

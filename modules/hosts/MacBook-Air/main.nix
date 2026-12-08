@@ -1,22 +1,12 @@
 { den, ... }:
-let
-  hostName = "MacBook-Air";
-in
 {
   den = {
-    hosts.aarch64-darwin.${hostName}.users = {
-      wow = {
-        fullName = "phucisstupid";
-        email = "125681538+phucisstupid@users.noreply.github.com";
-      };
+    hosts.aarch64-darwin.MacBook-Air.users.wow = {
+      fullName = "phucisstupid";
+      email = "125681538+phucisstupid@users.noreply.github.com";
     };
 
-    aspects.${hostName} = {
-      wow = {
-        includes = [
-          den.batteries.primary-user
-        ];
-      };
-    };
+    aspects.MacBook-Air.includes = [ den.aspects.cloudflare-dns ];
+    aspects.MacBook-Air.wow.includes = [ den.batteries.primary-user ];
   };
 }
