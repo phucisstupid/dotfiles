@@ -52,13 +52,6 @@
                 // optionalAttrs (pkg != null) { package = mkDefault pkg; }
               );
 
-              wezterm.settings = mkIf config.programs.wezterm.enable (
-                {
-                  font = mkDefault (lib.generators.mkLuaInline "wezterm.font(${lib.generators.toLua { } name})");
-                }
-                // defaultSizes [ "font_size" ]
-              );
-
               zed-editor.userSettings = mkIf config.programs.zed-editor.enable (
                 {
                   buffer_font_family = defaultName;
