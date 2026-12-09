@@ -1,5 +1,8 @@
 { den, ... }: {
   den.aspects.phuclee.includes = with den.aspects; [
-    (desktop { windowManager = window-manager.hyprland; })
+    (tui { })
+    window-manager.hyprland
+    terminal.default.ghostty
+    browser.default.helium
   ];
 }

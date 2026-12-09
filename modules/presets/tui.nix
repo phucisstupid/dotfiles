@@ -1,7 +1,6 @@
 { den, ... }: {
-  den.aspects.desktop =
+  den.aspects.tui =
     {
-      windowManager,
       flavor ? "mocha",
       accent ? "mauve",
     }:
@@ -17,12 +16,9 @@
           size = 17;
           package = pkgs: pkgs.maple-mono.NF;
         })
-        windowManager
         editor.lazyvim
-        terminal.default.ghostty
         multiplexer.tmux
-        browser.default.helium
-        app.spotify
+        cli.spotify-player
         cli.git
         cli.gh
         cli.nh
