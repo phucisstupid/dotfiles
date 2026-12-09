@@ -9,7 +9,7 @@
     aspects.lg-gram = {
       phuclee.includes = [ den.batteries.primary-user ];
       includes = with den.aspects; [
-        cloudflare-dns
+        dns.cloudflare
         (facter ./facter.json)
         keyboard.colemak-dh
         keyboard.caps2esc
