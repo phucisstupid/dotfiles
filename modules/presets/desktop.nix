@@ -21,7 +21,7 @@
         editor.lazyvim
         terminal.default.ghostty
         multiplexer.tmux
-        app.default.helium
+        browser.default.helium
         app.spotify
         cli.git
         cli.gh

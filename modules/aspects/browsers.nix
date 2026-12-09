@@ -10,7 +10,7 @@ let
   ];
 
   chromiumDefault = {
-    includes = [ den.aspects.app.chromium ];
+    includes = [ den.aspects.browser.chromium ];
     homeManager =
       { config, lib, ... }:
       lib.mkIf config.programs.chromium.enable {
@@ -18,7 +18,7 @@ let
       };
   };
   heliumDefault = {
-    includes = [ den.aspects.app.helium ];
+    includes = [ den.aspects.browser.helium ];
     homeManager.home.sessionVariables.BROWSER = "helium";
   };
 in
@@ -29,7 +29,7 @@ in
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  den.aspects.app = {
+  den.aspects.browser = {
     default = {
       chromium = chromiumDefault;
       helium = heliumDefault;
