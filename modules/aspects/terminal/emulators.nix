@@ -1,12 +1,12 @@
 { den, ... }:
 let
-  mkDefault = name: {
+  asDefault = name: {
     includes = [ den.aspects.terminal.${name} ];
     homeManager.home.sessionVariables.TERMINAL = name;
   };
   defaults = {
-    kitty = mkDefault "kitty";
-    ghostty = mkDefault "ghostty";
+    kitty = asDefault "kitty";
+    ghostty = asDefault "ghostty";
   };
 in
 {

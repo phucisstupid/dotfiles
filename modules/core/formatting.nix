@@ -14,6 +14,9 @@
       statix.enable = true;
       shfmt.enable = true;
     };
-    settings.formatter.shfmt.includes = [ "dotfiles" ];
+    settings.formatter.shfmt.includes = [
+      "dotfiles"
+      "tests/*.sh"
+    ];
   };
 }

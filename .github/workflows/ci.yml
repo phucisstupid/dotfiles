@@ -13,6 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Test dotfiles launcher
+        run: sh tests/dotfiles-host.sh
+
       - uses: DeterminateSystems/nix-installer-action@v23
 
       - name: Configure Git

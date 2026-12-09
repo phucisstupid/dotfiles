@@ -29,18 +29,18 @@ cd "$(dirname "$script_path")"
 export NIX_CONFIG="extra-experimental-features = nix-command flakes${NIX_CONFIG:+
 $NIX_CONFIG}"
 
-do_facter() (
-	host="${1:-$(hostname -s)}"
-	if [ "$(uname)" = "Darwin" ]; then
-		echo "facter is only supported on Linux."
-		exit 0
-	fi
+facter_report_path() {
+	host="$1"
 	host_dir="modules/hosts/$host"
 	if [ "$host" != "${host##*/}" ] || [ "$host" = . ] || [ "$host" = .. ] || [ ! -d "$host_dir" ]; then
 		printf '%s\n' "Unknown host '$host'." >&2
 		return 1
 	fi
-	report="$host_dir/facter.json"
+	printf '%s\n' "$host_dir/facter.json"
+}
+
+generate_facter_report() (
+	report="$1"
 	if [ -d "$report" ]; then
 		printf '%s is a directory.\n' "$report" >&2
 		exit 1
@@ -57,24 +57,25 @@ do_facter() (
 	git add "$report"
 )
 
-do_switch() {
+do_facter() {
 	host="${1:-$(hostname -s)}"
-	nh="nh"
-	if ! command -v nh >/dev/null 2>&1; then
-		nh="nix run nixpkgs#nh --"
-	fi
 	if [ "$(uname)" = "Darwin" ]; then
-		$nh darwin switch . -H "$host"
-	else
-		report="modules/hosts/$host/facter.json"
-		if [ ! -f "$report" ] || [ ! -r "$report" ]; then
-			do_facter "$host"
-		else
-			git add "$report"
-		fi
-		$nh os switch . -H "$host"
+		echo "facter is only supported on Linux."
+		return
 	fi
+	report=$(facter_report_path "$host")
+	generate_facter_report "$report"
+}
 
+run_nh() {
+	if command -v nh >/dev/null 2>&1; then
+		nh "$@"
+	else
+		nix run nixpkgs#nh -- "$@"
+	fi
+}
+
+install_launcher() {
 	bin_dir="${HOME:?}/.local/bin"
 	launcher="$bin_dir/dotfiles"
 	mkdir -p "$bin_dir"
@@ -90,30 +91,54 @@ do_switch() {
 	fi
 }
 
-case "${1:-}" in
+do_switch() {
+	host="${1:-$(hostname -s)}"
+	platform=darwin
+	if [ "$(uname)" != "Darwin" ]; then
+		platform=os
+		report=$(facter_report_path "$host")
+		if [ -f "$report" ] && [ -r "$report" ]; then
+			git add "$report"
+		else
+			generate_facter_report "$report"
+		fi
+	fi
+
+	run_nh "$platform" switch . -H "$host"
+	install_launcher
+}
+
+action="${1:-}"
+case "$action" in
 switch | update | facter)
+	shift
 	host=""
-	if [ "$#" -ge 2 ] && [ "$#" -le 3 ] && { [ "$2" = -H ] || [ "$2" = --host ]; }; then
-		case "${3:-}" in
+	if [ "$#" -gt 0 ]; then
+		if [ "$#" -gt 2 ] || { [ "$1" != -H ] && [ "$1" != --host ]; }; then
+			usage >&2
+			exit 1
+		fi
+		case "${2:-}" in
 		"" | -*)
-			printf '%s\n' "$2 requires a hostname." >&2
+			printf '%s\n' "$1 requires a hostname." >&2
 			exit 1
 			;;
 		esac
-		host="$3"
-	elif [ "$#" -ne 1 ]; then
-		usage >&2
-		exit 1
+		host="$2"
 	fi
-	if [ "$1" = facter ]; then
+	case "$action" in
+	facter)
 		do_facter "$host"
-	else
-		if [ "$1" = update ]; then
-			git checkout main
-			git pull
-		fi
+		;;
+	update)
+		git checkout main
+		git pull
 		do_switch "$host"
-	fi
+		;;
+	switch)
+		do_switch "$host"
+		;;
+	esac
 	;;
 write-flake)
 	nix run .#write-flake
