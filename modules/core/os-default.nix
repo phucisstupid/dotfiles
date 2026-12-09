@@ -19,7 +19,7 @@
   den = {
     default = {
       nixos = {
-        system.stateVersion = "26.05";
+        system.stateVersion = "26.11";
         nix.settings.experimental-features = [
           "nix-command"
           "flakes"
@@ -27,7 +27,7 @@
       };
       darwin.system.stateVersion = 7;
       homeManager = {
-        home.stateVersion = "26.05";
+        home.stateVersion = "26.11";
         xdg.enable = true;
       };
 
