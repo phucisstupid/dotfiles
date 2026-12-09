@@ -44,20 +44,6 @@
       ];
     };
 
-    aspects.cloudflare-dns =
-      let
-        servers = [
-          "1.1.1.1"
-          "1.0.0.1"
-          "2606:4700:4700::1111"
-          "2606:4700:4700::1001"
-        ];
-      in
-      {
-        darwin.networking.dns = servers;
-        nixos.networking.nameservers = servers;
-      };
-
     schema.host.includes = [ den.batteries.user-aspects ];
     schema.user.classes = lib.mkDefault [ "homeManager" ];
   };
