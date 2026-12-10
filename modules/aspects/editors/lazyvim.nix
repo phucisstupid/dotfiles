@@ -1,16 +1,18 @@
-{ inputs, ... }: {
+{ den, inputs, ... }: {
   flake-file.inputs.lazyvim-nix = {
     url = "github:pfassina/lazyvim-nix";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
+  den.aspects.editor.default.lazyvim = {
+    includes = [ den.aspects.editor.lazyvim ];
+    homeManager.programs.neovim.defaultEditor = true;
+  };
+
   den.aspects.editor.lazyvim.homeManager = {
     imports = [ inputs.lazyvim-nix.homeManagerModules.default ];
 
-    programs.neovim = {
-      defaultEditor = true;
-      viAlias = true;
-    };
+    programs.neovim.viAlias = true;
 
     programs.lazyvim = {
       enable = true;

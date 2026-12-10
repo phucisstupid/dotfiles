@@ -1,6 +1,7 @@
 { den, ... }: {
   den.aspects.phuclee.includes = with den.aspects; [
     shell.default.fish
+    editor.default.lazyvim
     tui
     (appearance.theme {
       name = "catppuccin";

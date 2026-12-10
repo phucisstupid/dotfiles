@@ -1,6 +1,5 @@
 { den, ... }: {
   den.aspects.tui.includes = with den.aspects; [
-    editor.lazyvim
     multiplexer.tmux
     cli.git
     cli.gh

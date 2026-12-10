@@ -7,12 +7,12 @@ One Nix flake configures the `MacBook-Air` (Apple Silicon macOS) and `lg-gram` (
 | Change | Location |
 | --- | --- |
 | Register a machine or edit its system settings | [`modules/hosts/`](modules/hosts/) |
-| Change a user’s login shell, window manager, appearance, or desktop apps | [`modules/users/`](modules/users/) |
-| Change the shared editor, multiplexer, or CLI selection | [`modules/presets/tui.nix`](modules/presets/tui.nix) |
+| Change a user’s login shell, default editor, window manager, appearance, or desktop apps | [`modules/users/`](modules/users/) |
+| Change the shared multiplexer or CLI selection | [`modules/presets/tui.nix`](modules/presets/tui.nix) |
 | Configure a browser, editor, app, shell, or CLI | [`modules/aspects/`](modules/aspects/) |
 | Change flake wiring, shared defaults, or formatting | [`modules/core/`](modules/core/) |
 
-Each host directory has a `host.nix` entry point. The [`MacBook-Air`](modules/hosts/MacBook-Air/) entry point imports its Homebrew and macOS preferences separately. Both users include the shared TUI preset and select their login shell with `shell.default.fish` in their profile. Configure individual CLI programs in [`modules/aspects/cli/`](modules/aspects/cli/).
+Each host directory has a `host.nix` entry point. The [`MacBook-Air`](modules/hosts/MacBook-Air/) entry point imports its Homebrew and macOS preferences separately. Both users include the shared TUI preset and select `shell.default.fish` and `editor.default.lazyvim` in their profiles. The default editor sets `EDITOR` and `VISUAL`. Configure individual CLI programs in [`modules/aspects/cli/`](modules/aspects/cli/).
 
 ## Installation
 
