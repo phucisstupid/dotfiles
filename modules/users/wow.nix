@@ -1,5 +1,19 @@
 { den, ... }: {
   den.aspects.wow.includes = with den.aspects; [
-    (desktop { windowManager = window-manager.aerospace; })
+    tui
+    (appearance.theme {
+      name = "catppuccin";
+      flavor = "mocha";
+      accent = "mauve";
+    })
+    (appearance.font {
+      name = "Maple Mono NF";
+      size = 17;
+      package = pkgs: pkgs.maple-mono.NF;
+    })
+    window-manager.aerospace
+    terminal.default.ghostty
+    browser.default.helium
+    app.spotify
   ];
 }

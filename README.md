@@ -7,12 +7,12 @@ One Nix flake configures the `MacBook-Air` (Apple Silicon macOS) and `lg-gram` (
 | Change | Location |
 | --- | --- |
 | Register a machine or edit its system settings | [`modules/hosts/`](modules/hosts/) |
-| Choose a user’s desktop preset or add a user-specific aspect | [`modules/users/`](modules/users/) |
-| Change the shared desktop or command-line selection | [`modules/presets/`](modules/presets/) |
+| Change a user’s window manager, appearance, or desktop apps | [`modules/users/`](modules/users/) |
+| Change the shared shell, editor, multiplexer, or CLI selection | [`modules/presets/tui.nix`](modules/presets/tui.nix) |
 | Configure a browser, editor, app, shell, or CLI | [`modules/aspects/`](modules/aspects/) |
 | Change flake wiring, shared defaults, or formatting | [`modules/core/`](modules/core/) |
 
-Each host directory has a `host.nix` entry point. The [`MacBook-Air`](modules/hosts/MacBook-Air/) entry point imports its Homebrew and macOS preferences separately. Desktop presets select reusable Den aspects, and each user selects a window manager in their own module. Add or remove a shared CLI in [`command-line.nix`](modules/presets/command-line.nix) and configure it in [`modules/aspects/cli/`](modules/aspects/cli/).
+Each host directory has a `host.nix` entry point. The [`MacBook-Air`](modules/hosts/MacBook-Air/) entry point imports its Homebrew and macOS preferences separately. Both users include the shared TUI preset and select their own desktop aspects. Configure individual CLI programs in [`modules/aspects/cli/`](modules/aspects/cli/).
 
 ## Installation
 

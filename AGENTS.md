@@ -5,7 +5,7 @@
 This Nix flake manages an Apple Silicon Mac (`MacBook-Air`) and an x86_64 NixOS host (`lg-gram`). The root `dotfiles` script is the local entry point.
 
 - Register each machine in `modules/hosts/<hostname>/host.nix` and keep its system settings alongside it. The Linux launcher looks for the hardware report at `modules/hosts/<hostname>/facter.json`.
-- Select aspects for each account in `modules/users/`. Define shared selections in `modules/presets/` and reusable Den aspects under `modules/aspects/`. Look under `desktop/` for window managers, appearance, bars, and screen locks, and under `terminal/` for shells, multiplexers, and terminal emulators. `cli/programs.nix` holds CLI aspects that only enable a program.
+- Select desktop aspects for each account in `modules/users/`. Both accounts use the shared shell, editor, multiplexer, and CLI selection in `modules/presets/tui.nix`. Keep reusable Den aspects under `modules/aspects/`. Look under `desktop/` for window managers, appearance, bars, and screen locks, and under `terminal/` for shells, multiplexers, and terminal emulators. `cli/programs.nix` holds CLI aspects that only enable a program.
 - Keep flake wiring, shared defaults, and formatter setup in `modules/core/`. The flake imports Nix modules under `modules/` recursively. Prefix a helper or data file with `_` and import it from its owning module to keep it out of automatic discovery.
 
 ## Configuration Philosophy
