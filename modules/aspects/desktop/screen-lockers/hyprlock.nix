@@ -63,7 +63,7 @@ _: {
               general = {
                 lock_cmd = "pidof hyprlock || hyprlock";
                 before_sleep_cmd = lockSession;
-                after_sleep_cmd = "${dpmsCmd "enable"} ";
+                after_sleep_cmd = dpmsCmd "enable";
               };
 
               listener = [
@@ -83,7 +83,7 @@ _: {
                 }
                 {
                   timeout = 330;
-                  on-timeout = "${dpmsCmd "disable"} ";
+                  on-timeout = dpmsCmd "disable";
                   on-resume = "${dpmsCmd "enable"} && ${brightnessctl} -r";
                 }
                 {

@@ -2,7 +2,12 @@
 {
   den.aspects.window-manager.hyprland = {
     includes = [
-      ({ host }: if lib.hasSuffix "-linux" host.system then den.aspects.app.vicinae else { })
+      (
+        { host, ... }:
+        {
+          includes = lib.optional (lib.hasSuffix "-linux" host.system) den.aspects.app.vicinae;
+        }
+      )
     ];
 
     nixos.programs.hyprland = {
