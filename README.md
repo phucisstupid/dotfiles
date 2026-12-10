@@ -38,7 +38,7 @@ On Linux, start from an existing NixOS installation.
 Create your user and host configurations.
 
 - Put your user configuration in `modules/users/<username>.nix` and set the user aspect name to match your account. See [`wow.nix`](modules/users/wow.nix) and [`phuclee.nix`](modules/users/phuclee.nix) for examples.
-- Put your host configuration in `modules/hosts/<hostname>/host.nix`. Update the host and user names throughout the copied modules. Use [`MacBook-Air`](modules/hosts/MacBook-Air/) as the macOS example or [`lg-gram`](modules/hosts/lg-gram/) as the Linux example. Keep `(facter ./facter.json)` in the Linux host module.
+- Copy the entire example directory to `modules/hosts/<hostname>/`, using [`MacBook-Air`](modules/hosts/MacBook-Air/) for macOS or [`lg-gram`](modules/hosts/lg-gram/) for Linux. Update the host and user names throughout the copied files. The macOS `host.nix` imports `./_homebrew.nix` and `./_system-defaults.nix`, so both files are required. Keep `(facter ./facter.json)` in the Linux host module.
 
 Stage the new modules so the Git-backed flake can see them. If your configuration uses different names, set `user` and `host` to match.
 
