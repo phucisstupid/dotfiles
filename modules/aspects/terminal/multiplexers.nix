@@ -13,8 +13,6 @@ _: {
             baseIndex = 1;
             plugins = with pkgs.tmuxPlugins; [
               extrakto
-              cpu
-              weather
               battery
               vim-tmux-navigator
             ];

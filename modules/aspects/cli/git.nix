@@ -8,6 +8,7 @@ _: {
           inherit (user) email;
         };
         init.defaultBranch = "main";
+        core.untrackedCache = true;
       };
     };
   };
