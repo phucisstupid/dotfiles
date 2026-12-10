@@ -2,7 +2,11 @@
 
 ## Project Structure
 
-This Nix flake manages an Apple Silicon Mac (`phucs-MacBook-Air`) and an x86_64 NixOS host (`linux`). The flake imports `modules/` recursively. Put reusable Den aspects in `modules/aspects/`, grouped by category such as `clis/` or `editors/`. Select user aspects in `modules/users/wow.nix`, keep machine-specific settings under `modules/hosts/`, and put reusable system bundles in `modules/presets/`. Shared defaults and formatter setup live in `modules/core/`. The root `dotfiles` script is the local entry point.
+This Nix flake manages an Apple Silicon Mac (`MacBook-Air`) and an x86_64 NixOS host (`lg-gram`). The root `dotfiles` script is the local entry point.
+
+- Register each machine in `modules/hosts/<hostname>/host.nix` and keep its system settings alongside it. The Linux launcher looks for the hardware report at `modules/hosts/<hostname>/facter.json`.
+- Select each account's login shell and desktop aspects in `modules/users/`. Use `shell.default.<name>` for the login shell. Both accounts use the shared editor, multiplexer, and CLI selection in `modules/presets/tui.nix`. Keep reusable Den aspects under `modules/aspects/`. Look under `desktop/` for window managers, appearance, bars, and screen locks, and under `terminal/` for shells, multiplexers, and terminal emulators. `cli/programs.nix` holds CLI aspects that only enable a program.
+- Keep flake wiring, shared defaults, and formatter setup in `modules/core/`. The flake imports Nix modules under `modules/` recursively. Prefix a helper or data file with `_` and import it from its owning module to keep it out of automatic discovery.
 
 ## Configuration Philosophy
 
@@ -18,7 +22,7 @@ Run these from the repository root with Nix flakes enabled.
 
 - `nix fmt` runs treefmt with nixfmt, deadnix, statix, and shfmt. Review its changes before committing.
 - `./dotfiles write-flake` regenerates `flake.nix`. Change `flake-file.inputs` in the owning module first and commit the resulting flake and any related lockfile changes.
-- `nh darwin build . -H phucs-MacBook-Air` or `nh os build . -H linux` builds the selected host configuration without activating it. Use a matching platform.
+- `nh darwin build . -H MacBook-Air` builds the Mac configuration without activating it. Build `lg-gram` on NixOS with the [local hardware configuration](docs/lg-gram.md).
 - `./dotfiles switch` applies the configuration for the current short hostname. `./dotfiles update` checks out `main`, pulls, and then applies it.
 
 ## Coding Style
@@ -27,7 +31,7 @@ Use two-space indentation and descriptive lowercase Nix filenames such as `obs-s
 
 ## Validation
 
-Build each affected host configuration before opening a PR. For changes to `dotfiles`, run `sh -n ./dotfiles` and `./dotfiles --help`. There is no standalone test suite or coverage target. CI runs formatting, refreshes `flake.lock`, and scans for secrets. Keep credentials out of tracked files.
+Build each affected host configuration before opening a PR. For changes to `dotfiles`, run `sh -n ./dotfiles`, `./dotfiles --help`, and `sh tests/dotfiles-host.sh`. CI runs the launcher tests and formatting, refreshes `flake.lock`, and scans for secrets. Keep credentials out of tracked files.
 
 ## Commits and Pull Requests
 

@@ -27,24 +27,39 @@ sudo)
   printf '%s\n' "${DOTFILES_TEST_REPORT:-$default_report}"
   exit "${DOTFILES_TEST_FACTER_STATUS:-0}"
   ;;
-git | nh) printf '%s %s\n' "${0##*/}" "$*" ;;
+git | nh | nix)
+  [ "$PWD" = "$DOTFILES_TEST_REPO" ] || exit 1
+  printf '%s %s\n' "${0##*/}" "$*"
+  ;;
 esac
 EOF
 chmod +x "$stub_dir/stub"
-for command in uname hostname sudo nixos-facter git nh; do
+for command in uname hostname sudo nixos-facter git nh nix; do
 	ln -s stub "$stub_dir/$command"
 done
-for command in cat dirname env grep ln mkdir mktemp mv readlink rm; do
+for command in cat dirname grep ln mkdir mktemp mv readlink rm; do
 	ln -s "$(command -v "$command")" "$stub_dir/$command"
 done
 export PATH="$stub_dir"
+export DOTFILES_TEST_REPO="$test_dir"
 
 run_dotfiles() {
-	env "HOME=$test_home" "$dotfiles" "$@"
+	HOME="$test_home" "$dotfiles" "$@"
 }
 
 [ "$(DOTFILES_TEST_PLATFORM=Darwin run_dotfiles switch)" = 'nh darwin switch . -H local-host' ]
 [ "$(readlink "$launcher")" = "$dotfiles" ]
+
+# The installed command resolves the checkout even when called from elsewhere.
+rm "$stub_dir/nh"
+output=$(
+	cd "$test_home"
+	HOME="$test_home" PATH="$test_home/.local/bin:$PATH" DOTFILES_TEST_PLATFORM=Darwin \
+		dotfiles switch -H selected-host
+)
+[ "$output" = 'nix run nixpkgs#nh -- darwin switch . -H selected-host' ]
+ln -s stub "$stub_dir/nh"
+
 ln -sfn "$test_dir/stale-dotfiles" "$launcher"
 [ "$(DOTFILES_TEST_PLATFORM=Linux run_dotfiles update --host selected-host)" = 'git checkout main
 git pull
@@ -73,12 +88,14 @@ for flag in -H --host; do
 	fi
 done
 
-for host in missing-host ../hosts/selected-host; do
-	if output=$(DOTFILES_TEST_PLATFORM=Linux run_dotfiles facter --host "$host" 2>&1) ||
-		[ "$output" != "Unknown host '$host'." ]; then
-		printf '%s\n' 'facter with an unknown host must fail before running sudo or Git.' >&2
-		exit 1
-	fi
+for action in facter switch; do
+	for host in missing-host ../hosts/selected-host; do
+		if output=$(DOTFILES_TEST_PLATFORM=Linux run_dotfiles "$action" --host "$host" 2>&1) ||
+			[ "$output" != "Unknown host '$host'." ]; then
+			printf '%s\n' "$action with an unknown host must fail before running sudo, Git, or nh." >&2
+			exit 1
+		fi
+	done
 done
 
 rm "$launcher"

@@ -1,5 +1,6 @@
 { den, ... }: {
   den.aspects.phuclee.includes = with den.aspects; [
+    shell.default.fish
     tui
     (appearance.theme {
       name = "catppuccin";

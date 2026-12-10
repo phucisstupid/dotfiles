@@ -1,15 +1,46 @@
-{ den, ... }:
+{ den, lib, ... }:
 let
-  mkShell = name: homeManager: {
+  mkShell = homeManager: {
+    includes = [ den.aspects.shell ];
+    inherit homeManager;
+  };
+
+  asDefault = name: {
     includes = [
-      den.aspects.shell
+      den.aspects.shell.${name}
       (den.batteries.user-shell name)
     ];
-    inherit homeManager;
   };
 in
 {
   den.aspects.shell = {
+    default = {
+      fish = asDefault "fish";
+      zsh = asDefault "zsh";
+
+      nushell.includes = [
+        den.aspects.shell.nushell
+        (
+          { host, ... }:
+          {
+            includes = lib.optional ((host.class or null) == "nixos") (den.batteries.user-shell "nushell");
+          }
+        )
+        (
+          { user, ... }:
+          {
+            # nix-darwin has no programs.nushell module.
+            darwin =
+              { pkgs, ... }:
+              {
+                environment.shells = [ pkgs.nushell ];
+                users.users.${user.userName}.shell = pkgs.nushell;
+              };
+          }
+        )
+      ];
+    };
+
     homeManager =
       { config, ... }:
       {
@@ -42,10 +73,11 @@ in
         };
       };
 
-    zsh = mkShell "zsh" (
+    zsh = mkShell (
       { pkgs, ... }:
       {
         programs.zsh = {
+          enable = true;
           autocd = true;
           autosuggestion.enable = true;
           defaultKeymap = "viins";
@@ -55,8 +87,9 @@ in
       }
     );
 
-    fish = mkShell "fish" {
+    fish = mkShell {
       programs.fish = {
+        enable = true;
         preferAbbrs = true;
         interactiveShellInit = ''
           set fish_greeting
@@ -65,10 +98,13 @@ in
       };
     };
 
-    nushell = mkShell "nushell" {
-      programs.nushell.settings = {
-        show_banner = false;
-        edit_mode = "vi";
+    nushell = mkShell {
+      programs.nushell = {
+        enable = true;
+        settings = {
+          show_banner = false;
+          edit_mode = "vi";
+        };
       };
     };
   };
