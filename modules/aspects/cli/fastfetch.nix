@@ -1,40 +1,154 @@
 {
   den.aspects.cli.fastfetch.homeManager =
-    { pkgs, ... }:
+    { ... }:
     let
-      upstream = pkgs.fetchurl {
-        url = "https://raw.githubusercontent.com/omacom/omarchy/dfd243718edfdef9ed68b83b43bc81b75a2f04ec/etc/fastfetch/config.jsonc";
-        hash = "sha256-FgpLtcenTQd1gKlXjZcCcj2dNyAMesszHpLgZMwSh1g=";
-      };
-
-      settings = pkgs.runCommand "omarchy-fastfetch.jsonc" { nativeBuildInputs = [ pkgs.jq ]; } ''
-        jq '
-          def native:
-            (.text | split("=")[0]) as $command
-            | {
-                "omarchy-branding-about-cpu name": {type: "cpu"},
-                version: {type: "os", key: "{icon} OS"},
-                theme: {type: "colors", symbol: "circle"},
-                days: {type: "disk", key: "󱦟 Volume age", folders: "/", format: "{?create-time}{days} days{?}"},
-                up: {type: "uptime"}
-              }[$command] as $module
-            | select($module != null)
-            | del(.text) + $module;
-
-          del(.logo.type, .logo.source, .logo.color)
-          | .modules |= map(
-              if type != "object" then .
-              elif .type == "command" then native
-              elif .type == "gpu" then del(.detectionMethod)
-              elif .type == "custom" then .format |= sub("Age / Uptime / Update"; "─Volume Age / Uptime─")
-              else .
-              end
-            )
-        ' ${upstream} > "$out"
-      '';
+      esc = builtins.fromJSON ''"\u001b"'';
     in
     {
-      programs.fastfetch.enable = true;
-      xdg.configFile."fastfetch/config.jsonc".source = settings;
+      programs.fastfetch = {
+        enable = true;
+        settings = {
+          logo = {
+            type = "builtin";
+            height = 15;
+            width = 30;
+            padding = {
+              top = 5;
+              left = 3;
+            };
+          };
+
+          modules = [
+            "break"
+            {
+              type = "custom";
+              format = "${esc}[90m┌──────────────────────Hardware──────────────────────┐";
+            }
+            {
+              type = "host";
+              key = "󰌢  PC";
+              keyColor = "green";
+            }
+            {
+              type = "cpu";
+              key = "│ ├󰻠 ";
+              keyColor = "green";
+            }
+            {
+              type = "gpu";
+              key = "│ ├󰍹 ";
+              keyColor = "green";
+            }
+            {
+              type = "memory";
+              key = "│ ├󰑭 ";
+              keyColor = "green";
+            }
+            {
+              type = "disk";
+              key = "└ └󰋊 ";
+              keyColor = "green";
+            }
+            {
+              type = "custom";
+              format = "${esc}[90m└────────────────────────────────────────────────────┘";
+            }
+
+            "break"
+            {
+              type = "custom";
+              format = "${esc}[90m┌──────────────────────Software──────────────────────┐";
+            }
+            {
+              type = "os";
+              key = "  OS";
+              keyColor = "yellow";
+            }
+            {
+              type = "kernel";
+              key = "│ ├󰌽 ";
+              keyColor = "yellow";
+            }
+            {
+              type = "bios";
+              key = "│ ├󰖡 ";
+              keyColor = "yellow";
+            }
+            {
+              type = "packages";
+              key = "│ ├󰏗 ";
+              keyColor = "yellow";
+            }
+            {
+              type = "shell";
+              key = "└ └󰞷 ";
+              keyColor = "yellow";
+            }
+
+            "break"
+            {
+              type = "de";
+              key = "󰧨  DE";
+              keyColor = "blue";
+            }
+            {
+              type = "lm";
+              key = "│ ├󰍁 ";
+              keyColor = "blue";
+            }
+            {
+              type = "wm";
+              key = "│ ├󱂬 ";
+              keyColor = "blue";
+            }
+            {
+              type = "wmtheme";
+              key = "│ ├󰉦 ";
+              keyColor = "blue";
+            }
+            {
+              type = "terminal";
+              key = "└ └󰆍 ";
+              keyColor = "blue";
+            }
+            {
+              type = "custom";
+              format = "${esc}[90m└────────────────────────────────────────────────────┘";
+            }
+
+            "break"
+            {
+              type = "custom";
+              format = "${esc}[90m┌─────────────────Uptime / Volume Age / DT───────────┐";
+            }
+            {
+              type = "disk";
+              key = "  ›  Volume Age  ";
+              keyColor = "magenta";
+              folders = "/";
+              format = "{?create-time}{days} days{?}";
+            }
+            {
+              type = "uptime";
+              key = "  ›  Uptime      ";
+              keyColor = "magenta";
+            }
+            {
+              type = "datetime";
+              key = "  ›  DateTime    ";
+              keyColor = "magenta";
+            }
+            {
+              type = "custom";
+              format = "${esc}[90m└────────────────────────────────────────────────────┘";
+            }
+            {
+              type = "colors";
+              paddingLeft = 2;
+              symbol = "circle";
+            }
+          ];
+        };
+      };
     };
 }
