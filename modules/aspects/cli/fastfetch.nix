@@ -1,6 +1,6 @@
 {
   den.aspects.cli.fastfetch.homeManager =
-    { ... }:
+    _:
     let
       esc = builtins.fromJSON ''"\u001b"'';
     in
