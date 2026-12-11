@@ -13,6 +13,7 @@
     cli.yazi
     cli.bat
     cli.btop
+    cli.fastfetch
     cli.fd
     cli.ripgrep
     cli.pay-respects
