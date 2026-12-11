@@ -1,121 +1,40 @@
-{ lib, ... }:
-let
-  module = type: key: { inherit type key; };
-  colored =
-    keyColor: type: key:
-    module type key // { inherit keyColor; };
-  custom = format: {
-    type = "custom";
-    inherit format;
-  };
-  boxTop = custom "┌──────────────────────────────────────────┐";
-  boxBottom = custom "└──────────────────────────────────────────┘";
-  ml4wRow =
-    type: color: label:
-    module type "│ {#${color}}${label}{#keys}│";
-in
 {
-  den.aspects.cli.fastfetch =
-    lib.mapAttrs
-      (_: settings: {
-        homeManager.programs.fastfetch = {
-          enable = true;
-          inherit settings;
-        };
-      })
-      {
-        hyde = {
-          display.separator = " : ";
-          modules = [
-            (colored "blue" "command" "  " // { text = "splash=$(hyprctl splash);echo $splash"; })
-            boxTop
-            (module "chassis" "  󰇺 Chassis" // { format = "{1} {2} {3}"; })
-            (colored "red" "os" "  󰣇 OS" // { format = "{2}"; })
-            (colored "red" "kernel" "   Kernel" // { format = "{2}"; })
-            (colored "green" "packages" "  󰏗 Packages")
-            (colored "green" "display" "  󰍹 Display" // { format = "{1}x{2} @ {3}Hz [{7}]"; })
-            (colored "yellow" "terminal" "   Terminal")
-            (colored "yellow" "wm" "  󱗃 WM" // { format = "{2}"; })
-            boxBottom
-            "break"
-            (module "title" "  " // { format = "{6} {7} {8}"; })
-            boxTop
-            (colored "blue" "cpu" "   CPU" // { format = "{1} @ {7}"; })
-            (colored "blue" "gpu" "  󰊴 GPU" // { format = "{1} {2}"; })
-            (colored "magenta" "gpu" "   GPU Driver" // { format = "{3}"; })
-            (colored "magenta" "memory" "   Memory ")
-            (
-              colored "red" "disk" "  󱦟 OS Age "
-              // {
-                folders = "/";
-                format = "{days} days";
-              }
-            )
-            (colored "red" "uptime" "  󱫐 Uptime ")
-            boxBottom
-            {
-              type = "colors";
-              paddingLeft = 2;
-              symbol = "circle";
-            }
-            "break"
-          ];
-        };
-
-        ml4w = {
-          logo = {
-            type = "small";
-            padding.top = 1;
-          };
-          display.separator = " ";
-          modules = [
-            (module "custom" "╭───────────╮")
-            (ml4wRow "title" "31" " user    " // { format = "{user-name}"; })
-            (ml4wRow "title" "32" "󰇅 hname   " // { format = "{host-name}"; })
-            (ml4wRow "uptime" "33" "󰅐 uptime  ")
-            (ml4wRow "os" "34" "{icon} distro  ")
-            (ml4wRow "kernel" "35" " kernel  ")
-            (ml4wRow "wm" "36" " wm      ")
-            (ml4wRow "de" "36" "󰇄 desktop ")
-            (ml4wRow "terminal" "31" " term    ")
-            (ml4wRow "shell" "32" " shell   ")
-            (ml4wRow "cpu" "33" "󰍛 cpu     " // { showPeCoreCount = true; })
-            (ml4wRow "disk" "34" "󰉉 disk    " // { folders = "/"; })
-            (ml4wRow "memory" "36" " memory  ")
-            (module "custom" "├───────────┤")
-            (ml4wRow "colors" "39" " colors  " // { symbol = "circle"; })
-            (module "custom" "╰───────────╯")
-          ];
-        };
-
-        jakoolit = {
-          display.separator = " 󰑃  ";
-          modules = [
-            "break"
-            (colored "yellow" "os" " DISTRO")
-            (colored "yellow" "kernel" "│ ├")
-            (colored "yellow" "packages" "│ ├󰏖")
-            (colored "yellow" "shell" "│ └")
-            (colored "blue" "wm" " DE/WM")
-            (colored "blue" "wmtheme" "│ ├󰉼")
-            (colored "blue" "icons" "│ ├󰀻")
-            (colored "blue" "cursor" "│ ├")
-            (colored "blue" "terminalfont" "│ ├")
-            (colored "blue" "terminal" "│ └")
-            (colored "green" "host" "󰌢 SYSTEM")
-            (colored "green" "cpu" "│ ├󰻠")
-            (colored "green" "gpu" "│ ├󰻑" // { format = "{2}"; })
-            (colored "green" "display" "│ ├󰍹" // { compactType = "original-with-refresh-rate"; })
-            (colored "green" "memory" "│ ├󰾆")
-            (colored "green" "swap" "│ ├󰓡")
-            (colored "green" "uptime" "│ ├󰅐")
-            (colored "green" "display" "│ └󰍹")
-            (colored "magenta" "sound" " AUDIO" // { format = "{2}"; })
-            (colored "magenta" "player" "│ ├󰥠")
-            (colored "magenta" "media" "│ └󰝚")
-            (custom "{#90}  {#31}  {#32}  {#33}  {#34}  {#35}  {#36}  {#37}  {#38}  {#39}  {#39}  {#38}  {#37}  {#36}  {#35}  {#34}  {#33}  {#32}  {#31}  {#90} ")
-            "break"
-          ];
-        };
+  den.aspects.cli.fastfetch.homeManager =
+    { pkgs, ... }:
+    let
+      upstream = pkgs.fetchurl {
+        url = "https://raw.githubusercontent.com/omacom/omarchy/dfd243718edfdef9ed68b83b43bc81b75a2f04ec/etc/fastfetch/config.jsonc";
+        hash = "sha256-FgpLtcenTQd1gKlXjZcCcj2dNyAMesszHpLgZMwSh1g=";
       };
+
+      settings = pkgs.runCommand "omarchy-fastfetch.jsonc" { nativeBuildInputs = [ pkgs.jq ]; } ''
+        jq '
+          def native:
+            (.text | split("=")[0]) as $command
+            | {
+                "omarchy-branding-about-cpu name": {type: "cpu"},
+                version: {type: "os", key: "{icon} OS"},
+                theme: {type: "colors", symbol: "circle"},
+                days: {type: "disk", key: "󱦟 Volume age", folders: "/", format: "{?create-time}{days} days{?}"},
+                up: {type: "uptime"}
+              }[$command] as $module
+            | select($module != null)
+            | del(.text) + $module;
+
+          del(.logo.type, .logo.source, .logo.color)
+          | .modules |= map(
+              if type != "object" then .
+              elif .type == "command" then native
+              elif .type == "gpu" then del(.detectionMethod)
+              elif .type == "custom" then .format |= sub("Age / Uptime / Update"; "─Volume Age / Uptime─")
+              else .
+              end
+            )
+        ' ${upstream} > "$out"
+      '';
+    in
+    {
+      programs.fastfetch.enable = true;
+      xdg.configFile."fastfetch/config.jsonc".source = settings;
+    };
 }

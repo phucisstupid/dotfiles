@@ -40,23 +40,9 @@
               };
             };
 
-            default-root-container-layout = "tiles";
-            default-root-container-orientation = "auto";
             automatically-unhide-macos-hidden-apps = true;
             on-focus-changed = [ "move-mouse window-lazy-center" ];
             on-focused-monitor-changed = [ "move-mouse monitor-lazy-center" ];
-            gaps = {
-              inner = {
-                horizontal = 0;
-                vertical = 0;
-              };
-              outer = {
-                left = 0;
-                bottom = 0;
-                right = 0;
-                top = lib.mkDefault 0;
-              };
-            };
             mode = {
               main.binding = {
                 "${mod}-enter" = "exec-and-forget ${openTerminal}";

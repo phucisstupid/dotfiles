@@ -24,15 +24,16 @@ in
           ...
         }:
         let
+          inherit (pkgs.stdenv.hostPlatform) isDarwin system;
           extensionIds = import ./_extensions.nix;
           extensionDir =
-            if pkgs.stdenv.hostPlatform.isDarwin then
+            if isDarwin then
               "Library/Application Support/net.imput.helium/External Extensions"
             else
               "${config.xdg.configHome}/net.imput.helium/External Extensions";
         in
         {
-          home.packages = [ inputs.helium.packages.${pkgs.stdenv.hostPlatform.system}.default ];
+          home.packages = [ inputs.helium.packages.${system}.default ];
           home.file = lib.genAttrs (map (id: "${extensionDir}/${id}.json") extensionIds) (_: {
             text = builtins.toJSON {
               # Helium resolves this URL through its extension download service.

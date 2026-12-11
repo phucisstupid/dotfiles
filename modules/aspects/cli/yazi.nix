@@ -34,9 +34,9 @@ in
           max_width = 1500;
           max_height = 1500;
         };
-        plugin.prepend_fetchers = [
-          (gitFetcher "*")
-          (gitFetcher "*/")
+        plugin.prepend_fetchers = map gitFetcher [
+          "*"
+          "*/"
         ];
       };
       keymap.mgr.prepend_keymap = [
