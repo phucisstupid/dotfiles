@@ -32,14 +32,10 @@
               XDG_SESSION_TYPE = "wayland";
             };
 
-            cursor = {
-              xcursor-theme = "capitaine-cursors";
-              xcursor-size = 24;
-            };
+            cursor.xcursor-theme = "capitaine-cursors";
 
             blur = {
               passes = 2;
-              offset = 3.0;
               noise = 0.03;
               saturation = 1.0;
             };
@@ -49,30 +45,23 @@
 
             # Input Configuration
             input = {
-              keyboard = {
-                xkb = { };
-                numlock = { };
-              };
+              keyboard.numlock = { };
               touchpad = {
                 tap = { };
                 natural-scroll = { };
               };
-              mouse = { };
               focus-follows-mouse = { };
               workspace-auto-back-and-forth = { };
             };
 
             # Layout Configuration
             layout = {
-              gaps = 16;
-              center-focused-column = "never";
               background-color = "transparent";
               preset-column-widths._children = [
                 { proportion = 0.33333; }
                 { proportion = 0.5; }
                 { proportion = 0.66667; }
               ];
-              struts = { };
             };
 
             # Keybindings

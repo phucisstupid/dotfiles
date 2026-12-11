@@ -48,10 +48,10 @@
               max_workspaces = 5;
             };
 
-            tempo = {
+            tempo = rec {
               clock_format = "%A %H:%M";
               formats = [
-                "%A %H:%M"
+                clock_format
                 "%d %B W%V %Y"
               ];
             };

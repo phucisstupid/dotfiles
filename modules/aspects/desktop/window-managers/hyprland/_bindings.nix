@@ -25,6 +25,7 @@ let
     key: action: flags:
     bindArgs key action [ flags ];
   bindModFlags = key: bindKeyFlags (modKey key);
+  terminalShortcut = key: bindMod key ''terminal_aware_shortcut("${key}")'';
   locked = {
     locked = true;
   };
@@ -41,13 +42,13 @@ in
 
   # Universal Shortcuts (Omarchy)
   (bindMod "A" ''send_shortcut_once("CTRL", "A")'')
-  (bindMod "C" ''terminal_aware_shortcut("C")'')
-  (bindMod "V" ''terminal_aware_shortcut("V")'')
+  (terminalShortcut "C")
+  (terminalShortcut "V")
   (bindMod "X" ''send_shortcut_once("CTRL", "X")'')
   (bindMod "Z" ''send_shortcut_once("CTRL", "Z")'')
   (bindMod "SHIFT + Z" ''send_shortcut_once("CTRL SHIFT", "Z")'')
-  (bindMod "T" ''terminal_aware_shortcut("T")'')
-  (bindMod "N" ''terminal_aware_shortcut("N")'')
+  (terminalShortcut "T")
+  (terminalShortcut "N")
   (bindMod "CTRL + V" (exec "${vicinae} deeplink vicinae://launch/clipboard/history"))
 
   # Audio & Media Controls
@@ -74,7 +75,7 @@ in
   )
 
   # Close Tab / Quit Window
-  (bindMod "W" ''terminal_aware_shortcut("W")'')
+  (terminalShortcut "W")
   (bindMod "Q" "hl.dsp.window.close()")
 
   # Column & Window Focus

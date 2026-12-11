@@ -11,15 +11,18 @@
 
   den.aspects.app.vicinae.homeManager =
     { pkgs, ... }:
+    let
+      inherit (pkgs.stdenv.hostPlatform) isLinux system;
+    in
     {
-      home.packages = lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.grimblast;
+      home.packages = lib.optional isLinux pkgs.grimblast;
       programs.vicinae = {
         enable = true;
       }
-      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+      // lib.optionalAttrs isLinux {
         systemd.enable = true;
         settings.launcher_window.rounding = 0;
-        extensions = with inputs.vicinae-extensions.packages.${pkgs.stdenv.hostPlatform.system}; [
+        extensions = with inputs.vicinae-extensions.packages.${system}; [
           wifi-commander
           vscrot
         ];

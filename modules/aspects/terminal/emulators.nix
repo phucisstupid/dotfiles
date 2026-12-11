@@ -23,11 +23,11 @@ in
     ghostty = {
       default = defaults.ghostty;
       homeManager =
-        { pkgs, ... }:
+        { lib, pkgs, ... }:
         {
           programs.ghostty = {
             enable = true;
-            package = if pkgs.stdenv.hostPlatform.isDarwin then pkgs.ghostty-bin else pkgs.ghostty;
+            package = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin pkgs.ghostty-bin;
             settings = {
               mouse-hide-while-typing = true;
               macos-option-as-alt = true;

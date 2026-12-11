@@ -13,6 +13,13 @@ let
   ml4wRow =
     type: color: label:
     module type "│ {#${color}}${label}{#keys}│";
+  colorRamp = [ 90 ] ++ lib.range 31 39;
+  colorBar = custom (
+    lib.concatMapStringsSep "  " (color: "{#${toString color}}") (
+      colorRamp ++ lib.reverseList colorRamp
+    )
+    + " "
+  );
 in
 {
   den.aspects.cli.fastfetch =
@@ -113,7 +120,7 @@ in
             (colored "magenta" "sound" " AUDIO" // { format = "{2}"; })
             (colored "magenta" "player" "│ ├󰥠")
             (colored "magenta" "media" "│ └󰝚")
-            (custom "{#90}  {#31}  {#32}  {#33}  {#34}  {#35}  {#36}  {#37}  {#38}  {#39}  {#39}  {#38}  {#37}  {#36}  {#35}  {#34}  {#33}  {#32}  {#31}  {#90} ")
+            colorBar
             "break"
           ];
         };
