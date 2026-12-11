@@ -14,7 +14,7 @@ _: {
     programs.lazygit.settings.git.diffRenderers = [
       {
         command = ''
-          delta --paging=never --line-numbers --hyperlinks --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
+          delta --paging=never --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
         '';
       }
     ];

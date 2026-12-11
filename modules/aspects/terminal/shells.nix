@@ -52,23 +52,26 @@ in
           };
         };
 
-        programs.starship = {
-          enable = true;
-          enableTransience = true;
-          presets = [ "nerd-font-symbols" ];
-          settings = {
-            character = {
-              success_symbol = "[❯](green)";
-              error_symbol = "[✗](red)";
-              vimcmd_symbol = "[❮](subtext1)";
+        programs = {
+          carapace.enable = true;
+          starship = {
+            enable = true;
+            enableTransience = true;
+            presets = [ "nerd-font-symbols" ];
+            settings = {
+              character = {
+                success_symbol = "[❯](green)";
+                error_symbol = "[✗](red)";
+                vimcmd_symbol = "[❮](subtext1)";
+              };
+              directory = {
+                truncation_length = 4;
+                style = "bold lavender";
+              };
+              git_branch.style = "bold mauve";
+              git_metrics.disabled = false;
+              battery.display = [ { threshold = 30; } ];
             };
-            directory = {
-              truncation_length = 4;
-              style = "bold lavender";
-            };
-            git_branch.style = "bold mauve";
-            git_metrics.disabled = false;
-            battery.display = [ { threshold = 30; } ];
           };
         };
       };

@@ -13,7 +13,6 @@
     cli.yazi
     cli.bat
     cli.btop
-    cli.carapace
     cli.fd
     cli.ripgrep
     cli.pay-respects

@@ -2,7 +2,6 @@
   den.aspects.cli = {
     bottom.homeManager.programs.bottom.enable = true;
     broot.homeManager.programs.broot.enable = true;
-    carapace.homeManager.programs.carapace.enable = true;
     concord.homeManager.programs.concord.enable = true;
     direnv.homeManager.programs.direnv.enable = true;
     gh.homeManager.programs.gh.enable = true;
