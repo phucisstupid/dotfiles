@@ -9,17 +9,47 @@ let
       console.useXkbConfig = true;
     };
 
-    provides.to-users.homeManager.wayland.windowManager.hyprland.settings.config.input = {
-      kb_layout = "us";
-      kb_variant = variant;
-    };
+    provides.to-users.homeManager =
+      { lib, pkgs, ... }:
+      lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+        wayland.windowManager.hyprland.settings.config.input = {
+          kb_layout = "us";
+          kb_variant = variant;
+        };
+      };
   };
 in
 {
   den.aspects.keyboard = {
     qwerty = mkLayout "";
     dvorak = mkLayout "dvorak";
-    colemak-dh = mkLayout "colemak_dh";
+    colemak-dh = {
+      includes = [ (mkLayout "colemak_dh") ];
+      darwin.homebrew.casks = [ "colemak-dh" ];
+
+      provides.to-users.homeManager =
+        {
+          config,
+          lib,
+          pkgs,
+          ...
+        }:
+        lib.mkIf (pkgs.stdenv.hostPlatform.isDarwin && config.programs.aerospace.enable) {
+          programs.aerospace.settings.key-mapping = {
+            preset = "colemak";
+            key-notation-to-key-code = {
+              g = "b";
+              d = "g";
+              h = "m";
+              z = "x";
+              x = "c";
+              c = "d";
+              b = "z";
+              m = "h";
+            };
+          };
+        };
+    };
 
     caps2esc.nixos = {
       hardware.uinput.enable = true;
