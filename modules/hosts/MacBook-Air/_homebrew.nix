@@ -25,7 +25,6 @@
       "antigravity"
       "bruno"
       "chatgpt"
-      "colemak-dh"
       "hopper-disassembler"
       "lbjlaq/antigravity-manager/antigravity-tools"
       "phucisstupid/tap/nocaps"

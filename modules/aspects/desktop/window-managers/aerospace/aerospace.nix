@@ -25,21 +25,6 @@
           settings = {
             config-version = 2;
 
-            # colemak-dh
-            key-mapping = {
-              preset = "colemak";
-              key-notation-to-key-code = {
-                g = "b";
-                d = "g";
-                h = "m";
-                z = "x";
-                x = "c";
-                c = "d";
-                b = "z";
-                m = "h";
-              };
-            };
-
             automatically-unhide-macos-hidden-apps = true;
             on-focus-changed = [ "move-mouse window-lazy-center" ];
             on-focused-monitor-changed = [ "move-mouse monitor-lazy-center" ];

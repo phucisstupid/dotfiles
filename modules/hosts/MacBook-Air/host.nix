@@ -7,7 +7,10 @@
     };
 
     aspects.MacBook-Air = {
-      includes = [ den.aspects.dns.cloudflare ];
+      includes = with den.aspects; [
+        dns.cloudflare
+        keyboard.colemak-dh
+      ];
       wow.includes = [ den.batteries.primary-user ];
 
       darwin = {
