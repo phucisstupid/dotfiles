@@ -15,7 +15,11 @@ in
 {
   den.aspects.shell = {
     default = {
-      fish = asDefault "fish";
+      fish = asDefault "fish" // {
+        # Translate system environment at build time instead of spawning bash via foreign-env.
+        darwin.programs.fish.useBabelfish = true;
+        nixos.programs.fish.useBabelfish = true;
+      };
       zsh = asDefault "zsh";
 
       nushell.includes = [
@@ -26,6 +30,13 @@ in
             includes = lib.optional ((host.class or null) == "nixos") (den.batteries.user-shell "nushell");
           }
         )
+        {
+          nixos =
+            { pkgs, ... }:
+            {
+              environment.shells = [ pkgs.nushell ];
+            };
+        }
         (
           { user, ... }:
           {
@@ -54,11 +65,37 @@ in
 
         programs = {
           carapace.enable = true;
+
           starship = {
             enable = true;
             enableTransience = true;
             presets = [ "nerd-font-symbols" ];
             settings = {
+              scan_timeout = 10;
+              format = lib.concatStrings [
+                "$username"
+                "$hostname"
+                "$directory"
+                "$git_branch"
+                "$git_state"
+                "$git_status"
+                "$git_metrics"
+                "$jj_bookmark"
+                "$nix_shell"
+                "$direnv"
+                "$python"
+                "$nodejs"
+                "$rust"
+                "$golang"
+                "$lua"
+                "$zig"
+                "$package"
+                "$cmd_duration"
+                "$jobs"
+                "$battery"
+                "$line_break"
+                "$character"
+              ];
               character = {
                 success_symbol = "[❯](green)";
                 error_symbol = "[✗](red)";
@@ -66,10 +103,14 @@ in
               };
               directory = {
                 truncation_length = 4;
+                truncation_symbol = "…/";
                 style = "bold lavender";
               };
               git_branch.style = "bold mauve";
               git_metrics.disabled = false;
+              cmd_duration.min_time = 2000;
+              nix_shell.heuristic = true;
+              direnv.disabled = false;
               battery.display = [ { threshold = 30; } ];
             };
           };
@@ -97,7 +138,34 @@ in
         interactiveShellInit = ''
           set fish_greeting
           fish_vi_key_bindings
+          set -g fish_vi_force_cursor 1
+          set -g fish_cursor_default block
+          set -g fish_cursor_insert line
+          set -g fish_cursor_replace_one underscore
+          set -g fish_cursor_visual block
         '';
+        shellAbbrs = {
+          g = "git";
+          gs = "git status -sb";
+          gd = "git diff";
+          ga = "git add";
+          gc = "git commit";
+          gp = "git push";
+          gl = "git log --oneline -n 20";
+          "!!" = {
+            position = "anywhere";
+            function = "last_history_item";
+          };
+        };
+        functions = {
+          last_history_item = "echo $history[1]";
+          mkcd = {
+            description = "Create a directory and switch into it";
+            body = ''
+              mkdir -p -- $argv[1]; and cd -- $argv[1]
+            '';
+          };
+        };
       };
     };
 
