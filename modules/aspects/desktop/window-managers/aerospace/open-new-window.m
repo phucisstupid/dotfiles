@@ -18,11 +18,15 @@ static NSURL *terminalURL(NSWorkspace *workspace, NSString *name) {
   return path ? [NSURL fileURLWithPath:path] : nil;
 }
 
+static NSURL *homeURL(void) {
+  return [NSURL fileURLWithPath:NSHomeDirectory() isDirectory:YES];
+}
+
 static BOOL openGhosttyWindow(void) {
   // Ghostty can read the folder after we exit. Reuse one named pasteboard so
   // consecutive shortcuts never clear a request that is still in flight.
   NSPasteboard *board = [NSPasteboard pasteboardWithName:@"dotfiles.aerospace.ghostty-home"];
-  NSURL *home = [NSURL fileURLWithPath:NSHomeDirectory() isDirectory:YES];
+  NSURL *home = homeURL();
   if (![[board stringForType:NSPasteboardTypeFileURL] isEqualToString:home.absoluteString]) {
     [board clearContents];
     if (![board writeObjects:@[ home ]]) return NO;
@@ -77,11 +81,6 @@ static int pressNewWindow(NSRunningApplication *app) {
   return EXIT_SUCCESS;
 }
 
-static int openNewWindow(NSRunningApplication *app, BOOL ghostty) {
-  if (ghostty && openGhosttyWindow()) return EXIT_SUCCESS;
-  return pressNewWindow(app);
-}
-
 int main(int argc, const char *argv[]) {
   // Pay the first execution cost without launching an app or touching a pasteboard.
   if (argc == 2 && strcmp(argv[1], "--warm-up") == 0) return EXIT_SUCCESS;
@@ -102,30 +101,35 @@ int main(int argc, const char *argv[]) {
     if (!helium) {
       NSRunningApplication *app =
           [NSRunningApplication runningApplicationsWithBundleIdentifier:bundleID].firstObject;
-      if (app) return openNewWindow(app, ghostty);
+      if (app) {
+        if (ghostty && openGhosttyWindow()) return EXIT_SUCCESS;
+        return pressNewWindow(app);
+      }
     }
 
     NSWorkspaceOpenConfiguration *config = NSWorkspaceOpenConfiguration.configuration;
-    if (helium) {
-      // Helium forwards the request to its running instance.
-      config.createsNewApplicationInstance = YES;
-      config.arguments = @[ @"--new-window" ];
-    } else if (ghostty) {
-      // Restoring a session skips Ghostty's initial window. Use the service
-      // in both cases so a clean launch doesn't create a second window.
+    void (^finish)(NSRunningApplication *, NSError *) =
+        ^(NSRunningApplication *app, NSError *error) {
+          (void)app;
+          exit(error ? fail(error.localizedDescription) : EXIT_SUCCESS);
+        };
+    if (ghostty) {
+      // Restoring a session skips Ghostty's initial window. Open $HOME as part of
+      // the launch instead of invoking the service before Ghostty is ready, which
+      // causes LaunchServices to send a reopen event and open a second window.
       config.arguments = @[ @"--initial-window=false" ];
+      [workspace openURLs:@[ homeURL() ]
+          withApplicationAtURL:url
+                 configuration:config
+             completionHandler:finish];
+    } else {
+      if (helium) {
+        // Helium forwards the request to its running instance.
+        config.createsNewApplicationInstance = YES;
+        config.arguments = @[ @"--new-window" ];
+      }
+      [workspace openApplicationAtURL:url configuration:config completionHandler:finish];
     }
-
-    [workspace openApplicationAtURL:url
-                      configuration:config
-                  completionHandler:^(NSRunningApplication *app, NSError *error) {
-                    if (error) exit(fail(error.localizedDescription));
-                    if (!ghostty) exit(EXIT_SUCCESS);
-                    // NSWorkspace completes on a concurrent queue. Use AppKit on the main thread.
-                    dispatch_async(dispatch_get_main_queue(), ^{
-                      exit(openNewWindow(app, YES));
-                    });
-                  }];
     CFRunLoopRun();
   }
 }
