@@ -1,4 +1,4 @@
-_: {
+{
   den.aspects.screenlocker.hyprlock = {
     nixos = { pkgs, ... }: {
       fonts.packages = [ pkgs.maple-mono.NF ];

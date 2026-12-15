@@ -1,4 +1,4 @@
-_: {
+{
   den.aspects.multiplexer = {
     tmux.homeManager =
       { pkgs, ... }:
