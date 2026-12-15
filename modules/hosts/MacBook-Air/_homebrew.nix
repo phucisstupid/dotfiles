@@ -30,6 +30,7 @@
       "phucisstupid/tap/nocaps"
       "phucisstupid/tap/openaway"
       "protonvpn"
+      "raycast"
       "t3-code"
     ];
   };
