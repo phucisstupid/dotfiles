@@ -1,4 +1,3 @@
-_:
 let
   gitFetcher = url: {
     inherit url;

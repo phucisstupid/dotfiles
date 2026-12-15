@@ -2,6 +2,18 @@
   den.aspects.cli.fastfetch.homeManager =
     let
       esc = builtins.fromJSON ''"\u001b"'';
+      custom = format: {
+        type = "custom";
+        inherit format;
+      };
+      boxFooter = custom "${esc}[90m└────────────────────────────────────────────────────┘";
+      entry = keyColor: type: key: {
+        inherit type key keyColor;
+      };
+      hw = entry "green";
+      sw = entry "yellow";
+      de = entry "blue";
+      sys = entry "magenta";
     in
     {
       programs.fastfetch = {
@@ -19,128 +31,42 @@
 
           modules = [
             "break"
-            {
-              type = "custom";
-              format = "${esc}[90m┌──────────────────────Hardware──────────────────────┐";
-            }
-            {
-              type = "host";
-              key = "󰌢  PC";
-              keyColor = "green";
-            }
-            {
-              type = "cpu";
-              key = "│ ├󰻠 ";
-              keyColor = "green";
-            }
-            {
-              type = "gpu";
-              key = "│ ├󰍹 ";
-              keyColor = "green";
-            }
-            {
-              type = "memory";
-              key = "│ ├󰑭 ";
-              keyColor = "green";
-            }
-            {
-              type = "disk";
-              key = "└ └󰋊 ";
-              keyColor = "green";
-            }
-            {
-              type = "custom";
-              format = "${esc}[90m└────────────────────────────────────────────────────┘";
-            }
+            (custom "${esc}[90m┌──────────────────────Hardware──────────────────────┐")
+            (hw "host" "󰌢  PC")
+            (hw "cpu" "│ ├󰻠 ")
+            (hw "gpu" "│ ├󰍹 ")
+            (hw "memory" "│ ├󰑭 ")
+            (hw "disk" "└ └󰋊 ")
+            boxFooter
 
             "break"
-            {
-              type = "custom";
-              format = "${esc}[90m┌──────────────────────Software──────────────────────┐";
-            }
-            {
-              type = "os";
-              key = "  OS";
-              keyColor = "yellow";
-            }
-            {
-              type = "kernel";
-              key = "│ ├󰌽 ";
-              keyColor = "yellow";
-            }
-            {
-              type = "bios";
-              key = "│ ├󰖡 ";
-              keyColor = "yellow";
-            }
-            {
-              type = "packages";
-              key = "│ ├󰏗 ";
-              keyColor = "yellow";
-            }
-            {
-              type = "shell";
-              key = "└ └󰞷 ";
-              keyColor = "yellow";
-            }
+            (custom "${esc}[90m┌──────────────────────Software──────────────────────┐")
+            (sw "os" "  OS")
+            (sw "kernel" "│ ├󰌽 ")
+            (sw "bios" "│ ├󰖡 ")
+            (sw "packages" "│ ├󰏗 ")
+            (sw "shell" "└ └󰞷 ")
 
             "break"
-            {
-              type = "de";
-              key = "󰧨  DE";
-              keyColor = "blue";
-            }
-            {
-              type = "lm";
-              key = "│ ├󰍁 ";
-              keyColor = "blue";
-            }
-            {
-              type = "wm";
-              key = "│ ├󱂬 ";
-              keyColor = "blue";
-            }
-            {
-              type = "wmtheme";
-              key = "│ ├󰉦 ";
-              keyColor = "blue";
-            }
-            {
-              type = "terminal";
-              key = "└ └󰆍 ";
-              keyColor = "blue";
-            }
-            {
-              type = "custom";
-              format = "${esc}[90m└────────────────────────────────────────────────────┘";
-            }
+            (de "de" "󰧨  DE")
+            (de "lm" "│ ├󰍁 ")
+            (de "wm" "│ ├󱂬 ")
+            (de "wmtheme" "│ ├󰉦 ")
+            (de "terminal" "└ └󰆍 ")
+            boxFooter
 
             "break"
-            {
-              type = "custom";
-              format = "${esc}[90m┌─────────────────Uptime / Volume Age / DT───────────┐";
-            }
-            {
-              type = "disk";
-              key = "  ›  Volume Age  ";
-              keyColor = "magenta";
-              folders = "/";
-              format = "{?create-time}{days} days{?}";
-            }
-            {
-              type = "uptime";
-              key = "  ›  Uptime      ";
-              keyColor = "magenta";
-            }
-            {
-              type = "datetime";
-              key = "  ›  DateTime    ";
-              keyColor = "magenta";
-            }
-            {
-              type = "custom";
-              format = "${esc}[90m└────────────────────────────────────────────────────┘";
-            }
+            (custom "${esc}[90m┌─────────────────Uptime / Volume Age / DT───────────┐")
+            (
+              sys "disk" "  ›  Volume Age  "
+              // {
+                folders = "/";
+                format = "{?create-time}{days} days{?}";
+              }
+            )
+            (sys "uptime" "  ›  Uptime      ")
+            (sys "datetime" "  ›  DateTime    ")
+            boxFooter
             {
               type = "colors";
               paddingLeft = 2;

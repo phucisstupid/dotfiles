@@ -1,4 +1,4 @@
-_: {
+{
   den.aspects.cli.eza.homeManager.programs.eza = {
     enable = true;
     git = true;

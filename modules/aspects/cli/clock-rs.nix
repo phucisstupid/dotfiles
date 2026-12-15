@@ -1,4 +1,4 @@
-_: {
+{
   den.aspects.cli.clock-rs.homeManager.programs.clock-rs = {
     enable = true;
     settings = {

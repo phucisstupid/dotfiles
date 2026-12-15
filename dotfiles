@@ -63,7 +63,7 @@ stage_facter_report() {
 
 do_facter() {
 	if [ "$(uname)" = "Darwin" ]; then
-		echo "facter is only supported on Linux."
+		printf '%s\n' "facter is only supported on Linux."
 		return
 	fi
 	host="${1:-$(hostname -s)}"
@@ -138,11 +138,11 @@ write-flake)
 	;;
 install-nix)
 	if [ "$(uname)" != "Darwin" ]; then
-		echo "install-nix is only supported on macOS."
+		printf '%s\n' "install-nix is only supported on macOS."
 	elif command -v nix >/dev/null 2>&1; then
-		echo "Nix is already installed."
+		printf '%s\n' "Nix is already installed."
 	else
-		echo "Installing Nix..."
+		printf '%s\n' "Installing Nix..."
 		curl -sSfL https://artifacts.nixos.org/nix-installer | sh -s -- install --enable-flakes
 	fi
 	;;

@@ -1,4 +1,4 @@
-_: {
+{
   den.aspects.cli.bat.homeManager = { pkgs, ... }: {
     programs.bat = {
       enable = true;

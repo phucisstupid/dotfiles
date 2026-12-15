@@ -1,4 +1,4 @@
-_: {
+{
   den.aspects.cli.delta.homeManager = {
     programs.delta = {
       enable = true;
