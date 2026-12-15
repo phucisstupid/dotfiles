@@ -77,6 +77,11 @@ static int pressNewWindow(NSRunningApplication *app) {
   return EXIT_SUCCESS;
 }
 
+static int openNewWindow(NSRunningApplication *app, BOOL ghostty) {
+  if (ghostty && openGhosttyWindow()) return EXIT_SUCCESS;
+  return pressNewWindow(app);
+}
+
 int main(int argc, const char *argv[]) {
   // Pay the first execution cost without launching an app or touching a pasteboard.
   if (argc == 2 && strcmp(argv[1], "--warm-up") == 0) return EXIT_SUCCESS;
@@ -92,27 +97,35 @@ int main(int argc, const char *argv[]) {
     NSString *bundleID = [NSBundle bundleWithURL:url].bundleIdentifier;
     if (!bundleID) return fail(@"App has no bundle identifier");
 
+    BOOL helium = browser && [bundleID isEqualToString:@"net.imput.helium"];
+    BOOL ghostty = [bundleID isEqualToString:@"com.mitchellh.ghostty"];
+    if (!helium) {
+      NSRunningApplication *app =
+          [NSRunningApplication runningApplicationsWithBundleIdentifier:bundleID].firstObject;
+      if (app) return openNewWindow(app, ghostty);
+    }
+
     NSWorkspaceOpenConfiguration *config = NSWorkspaceOpenConfiguration.configuration;
-    if (browser && [bundleID isEqualToString:@"net.imput.helium"]) {
+    if (helium) {
       // Helium forwards the request to its running instance.
       config.createsNewApplicationInstance = YES;
       config.arguments = @[ @"--new-window" ];
-    } else {
-      NSRunningApplication *app =
-          [NSRunningApplication runningApplicationsWithBundleIdentifier:bundleID].firstObject;
-      if (app) {
-        if ([bundleID isEqualToString:@"com.mitchellh.ghostty"] && openGhosttyWindow()) {
-          return EXIT_SUCCESS;
-        }
-        return pressNewWindow(app);
-      }
+    } else if (ghostty) {
+      // Restoring a session skips Ghostty's initial window. Use the service
+      // in both cases so a clean launch doesn't create a second window.
+      config.arguments = @[ @"--initial-window=false" ];
     }
 
     [workspace openApplicationAtURL:url
                       configuration:config
-                  completionHandler:^(__unused NSRunningApplication *app, NSError *error) {
-                    exit(error ? fail(error.localizedDescription) : EXIT_SUCCESS);
+                  completionHandler:^(NSRunningApplication *app, NSError *error) {
+                    if (error) exit(fail(error.localizedDescription));
+                    if (!ghostty) exit(EXIT_SUCCESS);
+                    // NSWorkspace completes on a concurrent queue. Use AppKit on the main thread.
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                      exit(openNewWindow(app, YES));
+                    });
                   }];
-    dispatch_main();
+    CFRunLoopRun();
   }
 }
