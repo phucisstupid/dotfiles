@@ -1,5 +1,11 @@
 {
   den.aspects.window-manager.aerospace = {
+    borders.darwin.services.jankyborders = {
+      enable = true;
+      width = 3.0;
+      hidpi = true;
+    };
+
     homeManager =
       {
         config,
@@ -9,12 +15,17 @@
       }:
       let
         mod = "alt";
+        workspaces = map toString (lib.range 1 5);
         terminal = config.home.sessionVariables.TERMINAL or "Terminal";
         openNewWindow = pkgs.runCommandCC "open-new-window" { } ''
-          $CC -O2 -fobjc-arc -framework AppKit -framework ApplicationServices \
+          $CC -O2 -Wall -Wextra -fobjc-arc -framework AppKit -framework ApplicationServices \
             ${./open-new-window.m} -o "$out"
         '';
         warmUp = "${openNewWindow} --warm-up";
+        floatApp = app-id: {
+          "if".app-id = app-id;
+          run = "layout floating";
+        };
       in
       lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
         # The previous config records the launcher's immutable Nix store path.
@@ -35,13 +46,29 @@
 
             after-startup-command = [ "exec-and-forget ${warmUp}" ];
             automatically-unhide-macos-hidden-apps = true;
+            persistent-workspaces = workspaces;
             on-focus-changed = [ "move-mouse window-lazy-center" ];
             on-focused-monitor-changed = [ "move-mouse monitor-lazy-center" ];
+            on-window-detected =
+              map floatApp [
+                "com.apple.systempreferences"
+                "com.apple.calculator"
+                "com.apple.archiveutility"
+                "com.apple.ActivityMonitor"
+                "ch.protonvpn.mac"
+              ]
+              ++ [
+                {
+                  "if".window-title-regex-substring = "^Picture[- ]in[- ]Picture$";
+                  run = "layout floating";
+                }
+              ];
             mode = {
               main.binding = {
                 "${mod}-enter" = "exec-and-forget ${openNewWindow} ${lib.escapeShellArg terminal}";
                 "${mod}-shift-enter" = "exec-and-forget ${openNewWindow}";
                 "${mod}-slash" = "layout tiles horizontal vertical";
+                "${mod}-comma" = "layout accordion horizontal vertical";
                 "${mod}-f" = "fullscreen";
                 "${mod}-h" = "focus left";
                 "${mod}-j" = "focus down";
@@ -61,11 +88,12 @@
               // builtins.listToAttrs (
                 builtins.concatMap (n: [
                   (lib.nameValuePair "${mod}-${n}" "workspace ${n}")
-                  (lib.nameValuePair "${mod}-shift-${n}" "move-node-to-workspace ${n}")
-                ]) (map toString (lib.range 1 5))
+                  (lib.nameValuePair "${mod}-shift-${n}" "move-node-to-workspace --focus-follows-window ${n}")
+                ]) workspaces
               );
               service.binding = lib.mapAttrs (_: actions: actions ++ [ "mode main" ]) {
                 esc = [ ];
+                c = [ "reload-config" ];
                 b = [ "balance-sizes" ];
                 r = [ "flatten-workspace-tree" ];
                 f = [ "layout floating tiling" ];

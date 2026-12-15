@@ -116,6 +116,11 @@ int main(int argc, const char *argv[]) {
       config.arguments = @[ @"--initial-window=false" ];
     }
 
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC),
+                   dispatch_get_main_queue(), ^{
+                     exit(fail(@"Timed out waiting for application launch"));
+                   });
+
     [workspace openApplicationAtURL:url
                       configuration:config
                   completionHandler:^(NSRunningApplication *app, NSError *error) {

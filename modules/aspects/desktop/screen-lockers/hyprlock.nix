@@ -1,5 +1,5 @@
 {
-  den.aspects.screenlocker.hyprlock = {
+  den.aspects.screen-locker.hyprlock = {
     nixos.security.pam.services.hyprlock = { };
 
     homeManager =
@@ -24,13 +24,26 @@
           programs.hyprlock = {
             enable = true;
             settings = {
-              general.ignore_empty_input = true;
+              general = {
+                hide_cursor = true;
+                ignore_empty_input = true;
+              };
               animations.enabled = false;
 
               background = {
                 color = lib.mkIf themed "$base";
                 path = "screenshot";
                 blur_passes = 3;
+              };
+
+              label = {
+                text = ''cmd[update:1000] echo "$(date +"%H:%M")"'';
+                color = lib.mkIf themed "$text";
+                font_family = lib.mkOptionDefault "Maple Mono NF";
+                font_size = 96;
+                position = "0, 180";
+                halign = "center";
+                valign = "center";
               };
 
               input-field = {
@@ -61,6 +74,7 @@
                 lock_cmd = "pidof hyprlock || hyprlock";
                 before_sleep_cmd = lockSession;
                 after_sleep_cmd = dpmsCmd "enable";
+                inhibit_sleep = 3;
               };
 
               listener = [

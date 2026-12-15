@@ -11,6 +11,7 @@
         inputs.vicinae-extensions = {
           url = "github:vicinaehq/extensions";
           inputs.nixpkgs.follows = "nixpkgs";
+          inputs.systems.follows = "systems";
         };
       };
 
@@ -19,17 +20,18 @@
       let
         inherit (pkgs.stdenv.hostPlatform) isLinux system;
       in
-      {
-        home.packages = lib.optional isLinux pkgs.grimblast;
+      lib.mkIf isLinux {
+        home.packages = [ pkgs.grimblast ];
         programs.vicinae = {
           enable = true;
-        }
-        // lib.optionalAttrs isLinux {
           systemd.enable = true;
           settings.launcher_window.rounding = 0;
           extensions = with inputs.vicinae-extensions.packages.${system}; [
-            wifi-commander
+            hypr-keybinds
+            nix
+            power-profile
             vscrot
+            wifi-commander
           ];
         };
       };

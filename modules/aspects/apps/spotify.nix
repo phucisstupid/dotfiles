@@ -8,12 +8,13 @@
     flake-file.inputs.spicetify-nix = {
       url = "github:Gerg-L/spicetify-nix";
       inputs.nixpkgs.follows = "nixpkgs";
+      inputs.systems.follows = "systems";
     };
 
     includes = [ (den.batteries.unfree [ "spotify" ]) ];
 
     homeManager =
-      { pkgs, ... }:
+      { config, pkgs, ... }:
       let
         spicePkgs = inputs.spicetify-nix.legacyPackages.${pkgs.stdenv.hostPlatform.system};
       in
@@ -22,7 +23,7 @@
         programs.spicetify = {
           enable = true;
           theme = spicePkgs.themes.catppuccin;
-          colorScheme = "mocha";
+          colorScheme = config.catppuccin.flavor or "mocha";
           enabledExtensions = with spicePkgs.extensions; [
             adblock
             keyboardShortcut

@@ -9,6 +9,7 @@ let
   terminal = config.home.sessionVariables.TERMINAL or (lib.getExe pkgs.ghostty);
   browser = config.home.sessionVariables.BROWSER or (lib.getExe pkgs.chromium);
   vicinae = lib.getExe config.programs.vicinae.package;
+  grimblast = lib.getExe pkgs.grimblast;
   playerctl = lib.getExe pkgs.playerctl;
   brightnessctl = lib.getExe pkgs.brightnessctl;
   modKey = key: lua ''mod .. " + ${key}"'';
@@ -39,6 +40,10 @@ in
   (bindMod "Return" (exec terminal))
   (bindMod "SHIFT + Return" (exec browser))
   (bindMod "Space" (exec "${vicinae} toggle"))
+
+  # Screenshots
+  (bindKey "Print" (exec "${grimblast} --notify copy area"))
+  (bindKey "SHIFT + Print" (exec "${grimblast} --notify copy output"))
 
   # Universal Shortcuts (Omarchy)
   (bindMod "A" ''send_shortcut_once("CTRL", "A")'')

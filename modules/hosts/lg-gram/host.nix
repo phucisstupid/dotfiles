@@ -15,27 +15,62 @@
         keyboard.caps2esc
       ];
 
-      nixos = {
-        boot = {
-          loader.limine.enable = true;
-          tmp.cleanOnBoot = lib.mkDefault true;
-        };
+      nixos =
+        { pkgs, ... }:
+        {
+          boot = {
+            loader.limine = {
+              enable = true;
+              enableNg = true;
+              maxGenerations = 10;
+            };
+            tmp.cleanOnBoot = lib.mkDefault true;
+          };
 
-        networking.networkmanager.enable = true;
+          environment.sessionVariables.NIXOS_OZONE_WL = "1";
 
-        security.rtkit.enable = true;
-        services.pipewire = {
-          enable = true;
-          alsa.enable = true;
-          alsa.support32Bit = true;
-          pulse.enable = true;
-        };
+          fonts = {
+            packages = with pkgs; [
+              inter
+              noto-fonts-color-emoji
+            ];
+            fontconfig.defaultFonts = {
+              sansSerif = [ "Inter" ];
+              emoji = [ "Noto Color Emoji" ];
+            };
+          };
 
-        hardware.bluetooth = {
-          enable = true;
-          powerOnBoot = false;
+          networking.networkmanager.enable = true;
+
+          nix.optimise.automatic = true;
+
+          programs.nix-ld.enable = true;
+
+          security.rtkit.enable = true;
+          services = {
+            fwupd.enable = true;
+            logind.settings.Login.HandlePowerKey = "suspend";
+            pipewire = {
+              enable = true;
+              alsa.enable = true;
+              alsa.support32Bit = true;
+              pulse.enable = true;
+            };
+            power-profiles-daemon.enable = true;
+            upower.enable = true;
+          };
+
+          hardware.bluetooth = {
+            enable = true;
+            powerOnBoot = false;
+            settings.General.Experimental = true;
+          };
+
+          zramSwap = {
+            enable = true;
+            memoryPercent = 50;
+          };
         };
-      };
     };
   };
 }
