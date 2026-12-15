@@ -35,7 +35,7 @@ let
   declaredInputs = builtins.attrNames config.flake-file.inputs;
 in
 {
-  den.classes.flake-file.description = "Flake-file options contributed by enabled aspects";
+  den.classes.flake-file.description = "Flake-file inputs contributed by enabled aspects";
 
   flake-file = {
     inputs = lib.mkMerge [

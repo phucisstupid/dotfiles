@@ -3,12 +3,6 @@
   den,
   ...
 }:
-let
-  homeManagerInput = {
-    url = "github:nix-community/home-manager";
-    inputs.nixpkgs.follows = "nixpkgs";
-  };
-in
 {
   flake-file.inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
@@ -59,19 +53,14 @@ in
           (
             { user, ... }:
             lib.optionalAttrs (builtins.elem "homeManager" user.classes) {
-              flake-file.inputs.home-manager = homeManagerInput;
+              flake-file.inputs.home-manager = {
+                url = "github:nix-community/home-manager";
+                inputs.nixpkgs.follows = "nixpkgs";
+              };
             }
           )
         ];
       };
-      home.includes = [
-        (
-          { home, ... }:
-          lib.optionalAttrs (home.class == "homeManager") {
-            flake-file.inputs.home-manager = homeManagerInput;
-          }
-        )
-      ];
     };
   };
 }
