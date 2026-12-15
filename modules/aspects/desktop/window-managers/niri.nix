@@ -1,10 +1,17 @@
-{ lib, ... }: {
+{ lib, ... }:
+{
   den.aspects.window-manager.niri = {
+    nixos.programs.niri.enable = true;
+
     homeManager =
-      { pkgs, ... }:
+      { config, pkgs, ... }:
       let
         noctalia = lib.getExe pkgs.noctalia;
         noctaliaCommand = action: "${noctalia} msg ${action}";
+        terminal = config.home.sessionVariables.TERMINAL or (lib.getExe pkgs.ghostty);
+        browser = config.home.sessionVariables.BROWSER or (lib.getExe pkgs.chromium);
+        hasPointerCursor = config.home.pointerCursor.enable or false;
+        cursorTheme = if hasPointerCursor then config.home.pointerCursor.name else "capitaine-cursors";
         titledBind = title: action: action // { _props.hotkey-overlay-title = title; };
         noctaliaBind = title: action: titledBind title { spawn-sh = noctaliaCommand action; };
         wheelBind = action: {
@@ -13,10 +20,11 @@
         };
       in
       lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-        home.packages = [ pkgs.capitaine-cursors ];
+        home.packages = [ pkgs.wl-clipboard ] ++ lib.optional (!hasPointerCursor) pkgs.capitaine-cursors;
 
         wayland.windowManager.niri = {
           enable = true;
+          portalPackage = null;
           settings = {
             # Miscellaneous
             prefer-no-csd = { };
@@ -32,7 +40,7 @@
               XDG_SESSION_TYPE = "wayland";
             };
 
-            cursor.xcursor-theme = "capitaine-cursors";
+            cursor.xcursor-theme = cursorTheme;
 
             blur = {
               passes = 2;
@@ -70,8 +78,8 @@
               "Mod+Shift+Escape".show-hotkey-overlay = { };
 
               # Applications
-              "Mod+Return" = titledBind "Open Terminal: Alacritty" { spawn = lib.getExe pkgs.alacritty; };
-              "Mod+B" = titledBind "Open Browser: firefox" { spawn = lib.getExe pkgs.firefox; };
+              "Mod+Return" = titledBind "Open Terminal" { spawn = terminal; };
+              "Mod+B" = titledBind "Open Browser" { spawn = browser; };
 
               # Noctalia
               "Mod+Shift+Return" =
