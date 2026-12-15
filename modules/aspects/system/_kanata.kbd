@@ -1,0 +1,32 @@
+;; Unified cross-platform Kanata layers (macOS + Linux).
+;; Assumes the OS keyboard layout is set to standard US QWERTY.
+;; `defcfg` is prepended by `modules/aspects/system/keyboard.nix` so both NixOS
+;; `services.kanata` and Darwin run build-time `kanata --check` validation.
+
+(defsrc
+           q    w    e    r    t    y    u    i    o    p
+  caps     a    s    d    f    g    h    j    k    l    ;
+           z    x    c    v    b    n    m    ,    .    /
+                                                         ralt
+)
+
+(defalias
+  escctrl (tap-hold-press 200 200 esc lctl)
+  nav (layer-while-held nav)
+)
+
+;; ANSI Colemak-DH with Caps Lock -> tap Escape / hold Left Control
+(deflayer colemak-dh
+           q    w    f    p    b    j    l    u    y    ;
+  @escctrl a    r    s    t    g    m    n    e    i    o
+           x    c    d    v    z    k    h    ,    .    /
+                                                         @nav
+)
+
+;; Hold Right Alt for Vim-style navigation on physical h/j/k/l
+(deflayer nav
+           _    _    _    _    _    home pgdn pgup end  _
+  _        _    _    _    _    _    left down up   rght _
+           _    _    _    _    _    _    _    _    _    _
+                                                         _
+)
