@@ -14,6 +14,8 @@
       package = pkgs: pkgs.maple-mono.NF;
     })
     window-manager.hyprland
+    status-bar.ashell
+    screen-locker.hyprlock
     terminal.default.ghostty
     browser.default.helium
     app.spotify

@@ -10,11 +10,27 @@ let
     };
 
     provides.to-users.homeManager =
-      { lib, pkgs, ... }:
+      {
+        config,
+        lib,
+        pkgs,
+        ...
+      }:
       lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-        wayland.windowManager.hyprland.settings.config.input = {
-          kb_layout = "us";
-          kb_variant = variant;
+        wayland.windowManager = {
+          hyprland.settings = lib.mkIf config.wayland.windowManager.hyprland.enable {
+            config.input = {
+              kb_layout = "us";
+              kb_variant = variant;
+            };
+          };
+
+          niri.settings = lib.mkIf config.wayland.windowManager.niri.enable {
+            input.keyboard.xkb = {
+              layout = "us";
+            }
+            // lib.optionalAttrs (variant != "") { inherit variant; };
+          };
         };
       };
   };
