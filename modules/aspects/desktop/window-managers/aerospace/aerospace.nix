@@ -1,36 +1,45 @@
-{ lib, ... }: {
+{
   den.aspects.window-manager.aerospace = {
     homeManager =
-      { config, pkgs, ... }:
+      {
+        config,
+        lib,
+        pkgs,
+        ...
+      }:
       let
         mod = "alt";
         terminal = config.home.sessionVariables.TERMINAL or "Terminal";
-        openNewWindow = pkgs.writeShellScript "open-new-window" ''
-          exec /usr/bin/osascript -l JavaScript - "$@" <<'APPKIT'
-          ${builtins.readFile ./open-new-window.js}
-          APPKIT
+        openNewWindow = pkgs.runCommandCC "open-new-window" { } ''
+          $CC -O2 -fobjc-arc -framework AppKit -framework ApplicationServices \
+            ${./open-new-window.m} -o "$out"
         '';
-        openTerminal =
-          if terminal == "ghostty" then
-            ''/usr/bin/open -a ghostty "$HOME"''
-          else
-            "${openNewWindow} ${lib.escapeShellArg terminal}";
+        warmUp = "${openNewWindow} --warm-up";
       in
       lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
-        # Ghostty handles opening a directory in the running instance.
-        programs.ghostty.settings.macos-dock-drop-behavior = lib.mkIf (terminal == "ghostty") "new-window";
+        # The previous config records the launcher's immutable Nix store path.
+        home.activation.warmWindowLauncher =
+          lib.hm.dag.entryBetween [ "onFilesChange" ] [ "writeBoundary" ]
+            ''
+              if [[ ! -v oldGenPath ]] || ! grep -Fq -- "${openNewWindow}" \
+                "$oldGenPath/home-files/.config/aerospace/aerospace.toml" 2>/dev/null; then
+                run ${warmUp} || warnEcho "AeroSpace launcher warm-up failed" >&2
+              fi
+            '';
+
         programs.aerospace = {
           enable = true;
           launchd.enable = true;
           settings = {
             config-version = 2;
 
+            after-startup-command = [ "exec-and-forget ${warmUp}" ];
             automatically-unhide-macos-hidden-apps = true;
             on-focus-changed = [ "move-mouse window-lazy-center" ];
             on-focused-monitor-changed = [ "move-mouse monitor-lazy-center" ];
             mode = {
               main.binding = {
-                "${mod}-enter" = "exec-and-forget ${openTerminal}";
+                "${mod}-enter" = "exec-and-forget ${openNewWindow} ${lib.escapeShellArg terminal}";
                 "${mod}-shift-enter" = "exec-and-forget ${openNewWindow}";
                 "${mod}-slash" = "layout tiles horizontal vertical";
                 "${mod}-f" = "fullscreen";
