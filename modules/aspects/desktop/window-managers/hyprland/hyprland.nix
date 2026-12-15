@@ -10,10 +10,7 @@
       )
     ];
 
-    nixos.programs.hyprland = {
-      enable = true;
-      withUWSM = true;
-    };
+    nixos.programs.hyprland.enable = true;
 
     homeManager =
       {
@@ -33,9 +30,6 @@
 
           wayland.windowManager.hyprland = {
             enable = true;
-            # UWSM manages session targets and portals on NixOS; keeping HM's
-            # systemd hooks enabled stops graphical-session.target on startup.
-            systemd.enable = false;
             portalPackage = null;
             settings = {
               mod._var = "SUPER";
