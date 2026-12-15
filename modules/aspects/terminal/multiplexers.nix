@@ -26,7 +26,8 @@
               escapeTime = 0;
               historyLimit = 50000;
               # Run after catppuccin.tmux so @catppuccin_status_* variables exist
-              # before status-right expands them with -F and battery.tmux interpolates #{battery_*}.
+              # before status-right expands them with -F, battery.tmux interpolates
+              # #{battery_*}, and continuum appends its auto-save hook last.
               plugins = lib.mkAfter (
                 with pkgs.tmuxPlugins;
                 [
@@ -41,6 +42,20 @@
                     '';
                   }
                   vim-tmux-navigator
+                  {
+                    plugin = resurrect;
+                    extraConfig = ''
+                      set -g @resurrect-capture-pane-contents 'on'
+                      set -g @resurrect-strategy-nvim 'session'
+                    '';
+                  }
+                  {
+                    plugin = continuum;
+                    extraConfig = ''
+                      set -g @continuum-restore 'on'
+                      set -g @continuum-save-interval '15'
+                    '';
+                  }
                 ]
               );
               extraConfig = ''
