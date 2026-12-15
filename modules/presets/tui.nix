@@ -1,4 +1,5 @@
-{ den, ... }: {
+{ den, ... }:
+{
   den.aspects.tui.includes = with den.aspects; [
     multiplexer.tmux
     cli.git
@@ -10,12 +11,15 @@
     cli.zoxide
     cli.atuin
     cli.delta
+    cli.difftastic
     cli.yazi
     cli.bat
     cli.btop
     cli.fastfetch
     cli.fd
     cli.ripgrep
+    cli.jq
+    cli.dust
     cli.pay-respects
     cli.direnv
     cli.mise

@@ -42,6 +42,11 @@ in
       {
         flake-file.url = "github:denful/flake-file";
         den.url = "github:denful/den";
+        systems.url = "github:nix-systems/default";
+        flake-utils = {
+          url = "github:numtide/flake-utils";
+          inputs.systems.follows = "systems";
+        };
       }
       aspectInputs
     ];

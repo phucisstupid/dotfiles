@@ -2,18 +2,22 @@
 set -eu
 
 usage() {
-	printf '%s\n' 'Usage: dotfiles <command> [options]
+	printf '%s\n' 'Usage: dotfiles <command> [options] [-- <extra args>]
 
 Commands:
+  build            Build this flake without activating (shows package diff)
   switch           Apply this flake
-  update           Pull latest changes and switch
+  update           Pull latest changes on main and switch
+  check            Run launcher tests and flake checks
+  fmt              Format and lint repository files
+  gc               Garbage collect old generations and store paths
   write-flake      Regenerate flake.nix and flake.lock
   facter           Generate facter.json for the current host (Linux only)
   install-nix      Install Nix with flakes enabled (macOS only)
 
 Options:
   -h, --help       Show this help message
-  -H, --host HOST  Target host for switch, update, and facter (defaults to current short hostname)'
+  -H, --host HOST  Target host for build, switch, update, and facter (defaults to current short hostname)'
 }
 
 action="${1:-}"
@@ -94,49 +98,141 @@ install_launcher() {
 	fi
 }
 
-do_switch() {
-	host="${1:-$(hostname -s)}"
+do_nh_action() {
+	subcmd="$1"
+	host="$2"
+	shift 2
+	if [ -z "$host" ]; then
+		host=$(hostname -s)
+	fi
 	platform=darwin
 	if [ "$(uname)" != "Darwin" ]; then
 		platform=os
 		stage_facter_report "$host"
 	fi
 
-	run_nh "$platform" switch . -H "$host"
-	install_launcher
+	run_nh "$platform" "$subcmd" . -H "$host" "$@"
+	if [ "$subcmd" = switch ]; then
+		install_launcher
+	fi
+}
+
+do_check() {
+	sh -n ./dotfiles
+	sh tests/dotfiles-host.sh
+	if [ "$(uname)" = "Darwin" ]; then
+		nix flake check --no-write-lock-file
+	else
+		nix flake show --no-write-lock-file
+		case "$(uname -m)" in
+		x86_64) system=x86_64-linux ;;
+		aarch64 | arm64) system=aarch64-linux ;;
+		*) system=$(nix eval --impure --raw --expr 'builtins.currentSystem') ;;
+		esac
+		nix build --no-link --no-write-lock-file \
+			".#checks.${system}.treefmt" \
+			".#checks.${system}.check-flake-file"
+	fi
 }
 
 case "$action" in
-switch | update | facter)
+build | switch | update | facter)
 	shift
 	host=""
-	if [ "$#" -gt 0 ]; then
-		if [ "$#" -gt 2 ] || { [ "$1" != -H ] && [ "$1" != --host ]; }; then
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+		-H | --host)
+			case "${2:-}" in
+			"" | -*)
+				printf '%s\n' "$1 requires a hostname." >&2
+				exit 1
+				;;
+			esac
+			host="$2"
+			shift 2
+			;;
+		--host=*)
+			host="${1#--host=}"
+			case "$host" in
+			"" | -*)
+				printf '%s\n' "--host requires a hostname." >&2
+				exit 1
+				;;
+			esac
+			shift
+			;;
+		--)
+			shift
+			break
+			;;
+		*)
 			usage >&2
-			exit 1
-		fi
-		case "${2:-}" in
-		"" | -*)
-			printf '%s\n' "$1 requires a hostname." >&2
 			exit 1
 			;;
 		esac
-		host="$2"
-	fi
-	if [ "$action" = facter ]; then
-		do_facter "$host"
-	else
-		if [ "$action" = update ]; then
-			git checkout main
-			git pull
+	done
+	case "$action" in
+	facter)
+		if [ "$#" -gt 0 ]; then
+			usage >&2
+			exit 1
 		fi
-		do_switch "$host"
+		do_facter "$host"
+		;;
+	build)
+		do_nh_action build "$host" "$@"
+		;;
+	switch)
+		do_nh_action switch "$host" "$@"
+		;;
+	update)
+		git checkout main
+		git pull --ff-only
+		do_nh_action switch "$host" "$@"
+		;;
+	esac
+	;;
+check)
+	if [ "$#" -gt 1 ]; then
+		usage >&2
+		exit 1
+	fi
+	do_check
+	;;
+fmt)
+	shift
+	if [ "${1:-}" = -- ]; then
+		shift
+	fi
+	if [ "$#" -gt 0 ]; then
+		nix fmt --no-write-lock-file -- "$@"
+	else
+		nix fmt --no-write-lock-file
+	fi
+	;;
+gc)
+	shift
+	if [ "${1:-}" = -- ]; then
+		shift
+	fi
+	if [ "$#" -gt 0 ]; then
+		run_nh clean all "$@"
+	else
+		run_nh clean all --keep 5 --keep-since 7d --keep-one
 	fi
 	;;
 write-flake)
+	if [ "$#" -gt 1 ]; then
+		usage >&2
+		exit 1
+	fi
 	nix run .#write-flake
 	;;
 install-nix)
+	if [ "$#" -gt 1 ]; then
+		usage >&2
+		exit 1
+	fi
 	if [ "$(uname)" != "Darwin" ]; then
 		printf '%s\n' "install-nix is only supported on macOS."
 	elif command -v nix >/dev/null 2>&1; then

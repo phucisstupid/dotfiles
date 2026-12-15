@@ -14,7 +14,7 @@ sudo nixos-generate-config --show-hardware-config > "$local_flake/hardware-confi
 
 Check that `hardware-configuration.nix` describes the laptop's intended mounts. If your installation keeps its mount settings in another module, copy the relevant declarations into the local hardware module.
 
-Create `flake.nix` in the local directory. Replace `/absolute/path/to/dotfiles` with the value of `dotfiles_checkout` above. If your EFI system partition is mounted somewhere other than `/boot`, uncomment `boot.loader.efi.efiSysMountPoint` and set it to the actual mount path so Limine installs to the right partition.
+Create `flake.nix` in the local directory. Replace `/absolute/path/to/dotfiles` with the value of `dotfiles_checkout` above. Direct NixOS builds without a staged `facter.json` fail fast via an assertion while keeping `nix flake show` working; this local flake supplies both hardware files cleanly. If your EFI system partition is mounted somewhere other than `/boot`, uncomment `boot.loader.efi.efiSysMountPoint` and set it to the actual mount path so Limine installs to the right partition.
 
 ```nix
 {
@@ -24,10 +24,10 @@ Create `flake.nix` in the local directory. Replace `/absolute/path/to/dotfiles` 
     nixosConfigurations.lg-gram = dotfiles.nixosConfigurations.lg-gram.extendModules {
       modules = [
         ./hardware-configuration.nix
-        ({ lib, ... }: {
-          hardware.facter.reportPath = lib.mkForce ./facter.json;
+        {
+          hardware.facter.reportPath = ./facter.json;
           # boot.loader.efi.efiSysMountPoint = "/boot/efi";
-        })
+        }
       ];
     };
   };
