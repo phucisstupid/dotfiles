@@ -44,6 +44,8 @@
                 { font-family = defaultName; } // defaultSizes [ "font-size" ]
               );
 
+              hyprlock.settings.input-field.font_family = mkIf config.programs.hyprlock.enable defaultName;
+
               kitty.font = mkIf config.programs.kitty.enable (
                 {
                   name = defaultName;
