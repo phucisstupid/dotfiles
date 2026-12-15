@@ -13,16 +13,22 @@
     includes = [ (den.batteries.unfree [ "spotify" ]) ];
 
     homeManager =
-      { pkgs, ... }:
+      {
+        config,
+        lib,
+        pkgs,
+        ...
+      }:
       let
         spicePkgs = inputs.spicetify-nix.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+        themed = config.catppuccin.enable or false;
       in
       {
         imports = [ inputs.spicetify-nix.homeManagerModules.spicetify ];
         programs.spicetify = {
           enable = true;
-          theme = spicePkgs.themes.catppuccin;
-          colorScheme = "mocha";
+          theme = lib.mkIf themed (lib.mkDefault spicePkgs.themes.catppuccin);
+          colorScheme = lib.mkIf themed (lib.mkDefault config.catppuccin.flavor);
           enabledExtensions = with spicePkgs.extensions; [
             adblock
             keyboardShortcut
