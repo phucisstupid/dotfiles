@@ -26,7 +26,7 @@
         };
 
         programs.bat.extraPackages = [ pkgs.bat-extras.batgrep ];
-        home.shellAliases.rg = lib.mkIf config.programs.bat.enable "batgrep";
+        home.shellAliases.bgrep = lib.mkIf config.programs.bat.enable "batgrep";
       };
   };
 }

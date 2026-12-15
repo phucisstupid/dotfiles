@@ -1,6 +1,8 @@
 {
   den.aspects.cli.fastfetch.homeManager =
+    { lib, pkgs, ... }:
     let
+      inherit (pkgs.stdenv.hostPlatform) isDarwin;
       esc = builtins.fromJSON ''"\u001b"'';
       custom = format: {
         type = "custom";
@@ -14,6 +16,7 @@
       sw = entry "yellow";
       de = entry "blue";
       sys = entry "magenta";
+      osIcon = if isDarwin then "" else "";
     in
     {
       programs.fastfetch = {
@@ -36,18 +39,25 @@
             (hw "cpu" "│ ├󰻠 ")
             (hw "gpu" "│ ├󰍹 ")
             (hw "memory" "│ ├󰑭 ")
-            (hw "disk" "└ └󰋊 ")
+            (
+              hw "disk" "└ └󰋊 "
+              // lib.optionalAttrs isDarwin {
+                folders = "/System/Volumes/Data";
+              }
+            )
             boxFooter
 
             "break"
             (custom "${esc}[90m┌──────────────────────Software──────────────────────┐")
-            (sw "os" "  OS")
+            (sw "os" "${osIcon}  OS")
             (sw "kernel" "│ ├󰌽 ")
             (sw "bios" "│ ├󰖡 ")
             (sw "packages" "│ ├󰏗 ")
             (sw "shell" "└ └󰞷 ")
+            boxFooter
 
             "break"
+            (custom "${esc}[90m┌──────────────────────Desktop───────────────────────┐")
             (de "de" "󰧨  DE")
             (de "lm" "│ ├󰍁 ")
             (de "wm" "│ ├󱂬 ")
