@@ -164,10 +164,6 @@ in
               enable = lib.mkDefault true;
               colorScheme = lib.mkDefault (if isLight then "light" else "dark");
             };
-
-            dconf.settings."org/gnome/desktop/interface".color-scheme = lib.mkIf isLinux (
-              lib.mkDefault (if isLight then "prefer-light" else "prefer-dark")
-            );
           };
       };
     in
