@@ -1,5 +1,11 @@
 {
   den.aspects.window-manager.aerospace = {
+    darwin.system.defaults.WindowManager = {
+      EnableStandardClickToShowDesktop = false;
+      EnableTilingByEdgeDrag = false;
+      EnableTopTilingByEdgeDrag = false;
+    };
+
     homeManager =
       {
         config,

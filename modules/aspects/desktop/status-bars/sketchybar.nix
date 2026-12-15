@@ -10,7 +10,7 @@
   };
 
   den.aspects.status-bar.sketchybar.homeManager =
-    { pkgs, ... }:
+    { config, pkgs, ... }:
     lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
       home.packages = [ pkgs.sketchybar-app-font ];
       programs.sketchybar = {
@@ -37,9 +37,11 @@
         '';
       };
 
-      programs.aerospace.settings = {
+      programs.aerospace.settings = lib.mkIf config.programs.aerospace.enable {
         exec-on-workspace-change = [
-          "${lib.getExe pkgs.sketchybar} --trigger aerospace_workspace_change FOCUSED_WORKSPACE=$AEROSPACE_FOCUSED_WORKSPACE"
+          "/bin/sh"
+          "-c"
+          ''${lib.getExe pkgs.sketchybar} --trigger aerospace_workspace_change FOCUSED_WORKSPACE="$AEROSPACE_FOCUSED_WORKSPACE"''
         ];
         on-focus-changed = [
           "exec-and-forget ${lib.getExe pkgs.sketchybar} --trigger aerospace_focus_change"
