@@ -125,22 +125,32 @@ for action in build facter switch; do
 done
 
 # check, fmt, gc, and write-flake subcommands.
-[ "$(DOTFILES_TEST_PLATFORM=Darwin run_dotfiles check)" = 'sh -n ./dotfiles
+[ "$(DOTFILES_TEST_PLATFORM=Darwin DOTFILES_TEST_ARCH=arm64 run_dotfiles check)" = 'sh -n ./dotfiles
 sh tests/dotfiles-host.sh
-nix flake check --no-write-lock-file' ]
+nix build --no-link --no-write-lock-file .#checks.aarch64-darwin.treefmt .#checks.aarch64-darwin.check-flake-file
+nix eval --no-write-lock-file .#darwinConfigurations.MacBook-Air.system.drvPath' ]
+
+[ "$(DOTFILES_TEST_PLATFORM=Darwin DOTFILES_TEST_ARCH=x86_64 run_dotfiles check)" = 'sh -n ./dotfiles
+sh tests/dotfiles-host.sh
+nix build --no-link --no-write-lock-file .#checks.x86_64-darwin.treefmt .#checks.x86_64-darwin.check-flake-file
+nix eval --no-write-lock-file .#darwinConfigurations.MacBook-Air.system.drvPath' ]
 
 [ "$(DOTFILES_TEST_PLATFORM=Linux DOTFILES_TEST_ARCH=x86_64 run_dotfiles check)" = 'sh -n ./dotfiles
 sh tests/dotfiles-host.sh
-nix flake show --no-write-lock-file
 nix build --no-link --no-write-lock-file .#checks.x86_64-linux.treefmt .#checks.x86_64-linux.check-flake-file' ]
+
+[ "$(DOTFILES_TEST_PLATFORM=Linux DOTFILES_TEST_ARCH=aarch64 run_dotfiles check)" = 'sh -n ./dotfiles
+sh tests/dotfiles-host.sh
+nix build --no-link --no-write-lock-file .#checks.aarch64-linux.treefmt .#checks.aarch64-linux.check-flake-file' ]
 
 [ "$(run_dotfiles fmt)" = 'nix fmt --no-write-lock-file' ]
 [ "$(run_dotfiles fmt -- --fail-on-change)" = 'nix fmt --no-write-lock-file -- --fail-on-change' ]
 [ "$(run_dotfiles fmt --fail-on-change)" = 'nix fmt --no-write-lock-file -- --fail-on-change' ]
 
 [ "$(run_dotfiles gc)" = 'nh clean all --keep 5 --keep-since 7d --keep-one' ]
-[ "$(run_dotfiles gc -- --dry)" = 'nh clean all --dry' ]
-[ "$(run_dotfiles gc --keep 3)" = 'nh clean all --keep 3' ]
+[ "$(run_dotfiles gc --dry)" = 'nh clean all --keep 5 --keep-since 7d --keep-one --dry' ]
+[ "$(run_dotfiles gc -- --dry)" = 'nh clean all --keep 5 --keep-since 7d --keep-one --dry' ]
+[ "$(run_dotfiles gc --keep 3)" = 'nh clean all --keep 5 --keep-since 7d --keep-one --keep 3' ]
 
 [ "$(run_dotfiles write-flake)" = 'nix run .#write-flake' ]
 if run_dotfiles write-flake --extra >/dev/null 2>&1; then

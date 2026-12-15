@@ -120,18 +120,20 @@ do_nh_action() {
 do_check() {
 	sh -n ./dotfiles
 	sh tests/dotfiles-host.sh
-	if [ "$(uname)" = "Darwin" ]; then
-		nix flake check --no-write-lock-file
-	else
-		nix flake show --no-write-lock-file
-		case "$(uname -m)" in
-		x86_64) system=x86_64-linux ;;
-		aarch64 | arm64) system=aarch64-linux ;;
-		*) system=$(nix eval --impure --raw --expr 'builtins.currentSystem') ;;
-		esac
-		nix build --no-link --no-write-lock-file \
-			".#checks.${system}.treefmt" \
-			".#checks.${system}.check-flake-file"
+	os=$(uname)
+	arch=$(uname -m)
+	case "$os:$arch" in
+	Darwin:arm64 | Darwin:aarch64) system=aarch64-darwin ;;
+	Darwin:x86_64) system=x86_64-darwin ;;
+	Linux:x86_64) system=x86_64-linux ;;
+	Linux:aarch64 | Linux:arm64) system=aarch64-linux ;;
+	*) system=$(nix eval --impure --raw --expr 'builtins.currentSystem') ;;
+	esac
+	nix build --no-link --no-write-lock-file \
+		".#checks.${system}.treefmt" \
+		".#checks.${system}.check-flake-file"
+	if [ "$os" = "Darwin" ]; then
+		nix eval --no-write-lock-file .#darwinConfigurations.MacBook-Air.system.drvPath
 	fi
 }
 
@@ -215,11 +217,7 @@ gc)
 	if [ "${1:-}" = -- ]; then
 		shift
 	fi
-	if [ "$#" -gt 0 ]; then
-		run_nh clean all "$@"
-	else
-		run_nh clean all --keep 5 --keep-since 7d --keep-one
-	fi
+	run_nh clean all --keep 5 --keep-since 7d --keep-one "$@"
 	;;
 write-flake)
 	if [ "$#" -gt 1 ]; then

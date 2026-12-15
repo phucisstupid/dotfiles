@@ -1,4 +1,10 @@
 { inputs, ... }:
+let
+  shIncludes = [
+    "dotfiles"
+    "tests/*.sh"
+  ];
+in
 {
   flake-file.inputs.treefmt-nix = {
     url = "github:numtide/treefmt-nix";
@@ -17,14 +23,8 @@
       actionlint.enable = true;
     };
     settings.formatter = {
-      shfmt.includes = [
-        "dotfiles"
-        "tests/*.sh"
-      ];
-      shellcheck.includes = [
-        "dotfiles"
-        "tests/*.sh"
-      ];
+      shfmt.includes = shIncludes;
+      shellcheck.includes = shIncludes;
     };
   };
 }
