@@ -13,10 +13,18 @@
       deadnix.enable = true;
       statix.enable = true;
       shfmt.enable = true;
+      shellcheck.enable = true;
+      actionlint.enable = true;
     };
-    settings.formatter.shfmt.includes = [
-      "dotfiles"
-      "tests/*.sh"
-    ];
+    settings.formatter = {
+      shfmt.includes = [
+        "dotfiles"
+        "tests/*.sh"
+      ];
+      shellcheck.includes = [
+        "dotfiles"
+        "tests/*.sh"
+      ];
+    };
   };
 }

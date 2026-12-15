@@ -20,10 +20,11 @@ Follow the Boy Scout Rule. Make small cleanups in modules you already touch whil
 
 Run these from the repository root with Nix flakes enabled.
 
-- `nix fmt` runs treefmt with nixfmt, deadnix, statix, and shfmt. Review its changes before committing.
+- `nix fmt` (or `./dotfiles fmt`) runs treefmt with `nixfmt`, `deadnix`, `statix`, `shfmt`, `shellcheck`, and `actionlint`. Review its changes before committing.
 - `./dotfiles write-flake` regenerates `flake.nix`. Change `flake-file.inputs` in the owning module first and commit the resulting flake and any related lockfile changes.
-- `nh darwin build . -H MacBook-Air` builds the Mac configuration without activating it. Build `lg-gram` on NixOS with the [local hardware configuration](docs/lg-gram.md).
-- `./dotfiles switch` applies the configuration for the current short hostname. `./dotfiles update` checks out `main`, pulls, and then applies it.
+- `./dotfiles build` (or `nh darwin build . -H MacBook-Air`) builds the configuration without activating it and shows the package diff. Build `lg-gram` on NixOS with the [local hardware configuration](docs/lg-gram.md).
+- `./dotfiles switch` applies the configuration for the current short hostname. `./dotfiles update` checks out `main`, fast-forwards, and applies it.
+- `./dotfiles check` runs launcher syntax/unit tests and flake checks. `./dotfiles gc` cleans old generations with safe retention defaults (`--keep 5 --keep-since 7d --keep-one`).
 
 ## Coding Style
 
@@ -31,7 +32,7 @@ Use two-space indentation and descriptive lowercase Nix filenames such as `obs-s
 
 ## Validation
 
-Build each affected host configuration before opening a PR. For changes to `dotfiles`, run `sh -n ./dotfiles`, `./dotfiles --help`, and `sh tests/dotfiles-host.sh`. CI runs the launcher tests and formatting, refreshes `flake.lock`, and scans for secrets. Keep credentials out of tracked files.
+Build each affected host configuration before opening a PR. For changes to `dotfiles`, run `sh -n ./dotfiles`, `./dotfiles --help`, and `sh tests/dotfiles-host.sh` (or `./dotfiles check`). CI runs the launcher tests and formatting, refreshes `flake.lock`, and scans for secrets. Keep credentials out of tracked files.
 
 ## Commits and Pull Requests
 

@@ -64,16 +64,40 @@ Apply the flake for the new host.
 
 For the existing `lg-gram` host, use the [local flake to apply changes and update](docs/lg-gram.md#updates).
 
-Apply the configuration for the current host. Pass `-H <hostname>` if the short hostname differs from the flake output name.
+Build the configuration without activating it and inspect the package diff. Pass `-H <hostname>` (or `--host=<hostname>`) if the short hostname differs from the flake output name, and `-- <args>` to forward extra flags to `nh`.
+
+```sh
+dotfiles build
+```
+
+Apply the configuration for the current host.
 
 ```sh
 dotfiles switch
 ```
 
-Pull the latest changes from GitHub and apply the configuration.
+Fast-forward `main` from GitHub and apply the configuration.
 
 ```sh
 dotfiles update
+```
+
+Run launcher tests, formatting/linting checks, and flake validation.
+
+```sh
+dotfiles check
+```
+
+Format and lint repository files (`nixfmt`, `deadnix`, `statix`, `shfmt`, `shellcheck`, `actionlint`).
+
+```sh
+dotfiles fmt
+```
+
+Clean old generations and store paths (defaults to `--keep 5 --keep-since 7d --keep-one`).
+
+```sh
+dotfiles gc
 ```
 
 Regenerate `flake.nix` after editing `flake-file.inputs` in the module that owns the input.
