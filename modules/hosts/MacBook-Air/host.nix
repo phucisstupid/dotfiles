@@ -32,7 +32,10 @@
             "Ethernet Adaptor"
             "Thunderbolt Ethernet"
           ];
-          applicationFirewall.enable = true;
+          applicationFirewall = {
+            enable = true;
+            enableStealthMode = true;
+          };
         };
       };
     };
