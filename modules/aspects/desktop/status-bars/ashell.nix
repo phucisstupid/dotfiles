@@ -8,6 +8,9 @@
 
     homeManager =
       { config, pkgs, ... }:
+      let
+        terminal = config.home.sessionVariables.TERMINAL or (lib.getExe pkgs.ghostty);
+      in
       lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
         programs.ashell = {
           enable = true;
@@ -38,7 +41,7 @@
                 name = "appLauncher";
                 icon = "󰣇";
                 command = "${lib.getExe config.programs.vicinae.package} toggle";
-                on_right_click = "$TERMINAL";
+                on_right_click = terminal;
               }
             ];
 
@@ -56,7 +59,10 @@
               ];
             };
 
-            system_info.indicators = [ "Cpu" ];
+            system_info.indicators = [
+              "Cpu"
+              "Memory"
+            ];
 
             settings = {
               indicators = [
@@ -75,32 +81,12 @@
               show_brightness_percentage = true;
             };
 
-            appearance = {
-              bar = {
-                surface = "solid";
-                padding = [
-                  "none"
-                  "xs"
-                ];
-              };
-              primary_color = {
-                base = "#cba6f7";
-                text = "#1e1e2e";
-              };
-              success_color = "#a6e3a1";
-              warning_color = "#f9e2af";
-              danger_color = "#f38ba8";
-              text_color = "#cdd6f4";
-              workspace_colors = [
-                "#cba6f7"
-                "#89b4fa"
-                "#fab387"
+            appearance.bar = {
+              surface = "solid";
+              padding = [
+                "none"
+                "xs"
               ];
-              background_color = {
-                base = "#1e1e2e";
-                weak = "#313244";
-                strong = "#45475a";
-              };
             };
           };
         };

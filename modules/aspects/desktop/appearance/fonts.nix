@@ -54,6 +54,10 @@
                 // optionalAttrs (pkg != null) { package = mkDefault pkg; }
               );
 
+              vicinae.settings.font.normal.family = mkIf config.programs.vicinae.enable defaultName;
+
+              zathura.options.font = mkIf config.programs.zathura.enable (mkDefault "${name} 12");
+
               zed-editor.userSettings = mkIf config.programs.zed-editor.enable (
                 {
                   buffer_font_family = defaultName;
