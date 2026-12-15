@@ -44,7 +44,10 @@
                 { font-family = defaultName; } // defaultSizes [ "font-size" ]
               );
 
-              hyprlock.settings.input-field.font_family = mkIf config.programs.hyprlock.enable defaultName;
+              hyprlock.settings = mkIf config.programs.hyprlock.enable {
+                input-field.font_family = defaultName;
+                label.font_family = defaultName;
+              };
 
               kitty.font = mkIf config.programs.kitty.enable (
                 {
@@ -53,6 +56,10 @@
                 // defaultSizes [ "size" ]
                 // optionalAttrs (pkg != null) { package = mkDefault pkg; }
               );
+
+              vicinae.settings.font.normal.family = mkIf config.programs.vicinae.enable defaultName;
+
+              zathura.options.font = mkIf config.programs.zathura.enable (mkDefault "${name} 12");
 
               zed-editor.userSettings = mkIf config.programs.zed-editor.enable (
                 {
