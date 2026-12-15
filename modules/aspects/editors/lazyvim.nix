@@ -1,43 +1,45 @@
 { den, inputs, ... }: {
-  flake-file.inputs.lazyvim-nix = {
-    url = "github:pfassina/lazyvim-nix";
-    inputs.nixpkgs.follows = "nixpkgs";
-  };
-
   den.aspects.editor.default.lazyvim = {
     includes = [ den.aspects.editor.lazyvim ];
     homeManager.programs.neovim.defaultEditor = true;
   };
 
-  den.aspects.editor.lazyvim.homeManager = {
-    imports = [ inputs.lazyvim-nix.homeManagerModules.default ];
+  den.aspects.editor.lazyvim = {
+    flake-file.inputs.lazyvim-nix = {
+      url = "github:pfassina/lazyvim-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
-    programs.neovim.viAlias = true;
+    homeManager = {
+      imports = [ inputs.lazyvim-nix.homeManagerModules.default ];
 
-    programs.lazyvim = {
-      enable = true;
-      pluginSource = "nixpkgs";
-      extras = {
-        ai.copilot.enable = true;
-        coding = {
-          mini-surround.enable = true;
-          yanky.enable = true;
+      programs.neovim.viAlias = true;
+
+      programs.lazyvim = {
+        enable = true;
+        pluginSource = "nixpkgs";
+        extras = {
+          ai.copilot.enable = true;
+          coding = {
+            mini-surround.enable = true;
+            yanky.enable = true;
+          };
+          lang = {
+            nix.enable = true;
+            python.enable = true;
+            markdown.enable = true;
+          };
+          util.mini-hipatterns.enable = true;
         };
-        lang = {
-          nix.enable = true;
-          python.enable = true;
-          markdown.enable = true;
-        };
-        util.mini-hipatterns.enable = true;
+        plugins.colorscheme = ''
+          return {
+            "LazyVim/LazyVim",
+            opts = {
+              colorscheme = "catppuccin-nvim",
+            },
+          }
+        '';
       };
-      plugins.colorscheme = ''
-        return {
-          "LazyVim/LazyVim",
-          opts = {
-            colorscheme = "catppuccin-nvim",
-          },
-        }
-      '';
     };
   };
 }

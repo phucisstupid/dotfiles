@@ -21,7 +21,7 @@ Follow the Boy Scout Rule. Make small cleanups in modules you already touch whil
 Run these from the repository root with Nix flakes enabled.
 
 - `nix fmt` runs treefmt with nixfmt, deadnix, statix, and shfmt. Review its changes before committing.
-- `./dotfiles write-flake` regenerates `flake.nix`. Change `flake-file.inputs` in the owning module first and commit the resulting flake and any related lockfile changes.
+- `./dotfiles write-flake` regenerates `flake.nix` and updates `flake.lock` to match enabled modules and aspects. Declare aspect-specific `flake-file.inputs` inside the owning aspect so disabled modules do not pull their inputs, and commit the resulting flake and lockfile changes.
 - `nh darwin build . -H MacBook-Air` builds the Mac configuration without activating it. Build `lg-gram` on NixOS with the [local hardware configuration](docs/lg-gram.md).
 - `./dotfiles switch` applies the configuration for the current short hostname. `./dotfiles update` checks out `main`, pulls, and then applies it.
 

@@ -4,12 +4,12 @@
   ...
 }:
 {
-  flake-file.inputs.spicetify-nix = {
-    url = "github:Gerg-L/spicetify-nix";
-    inputs.nixpkgs.follows = "nixpkgs";
-  };
-
   den.aspects.app.spotify = {
+    flake-file.inputs.spicetify-nix = {
+      url = "github:Gerg-L/spicetify-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     includes = [ (den.batteries.unfree [ "spotify" ]) ];
 
     homeManager =
