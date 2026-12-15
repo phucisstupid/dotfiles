@@ -1,9 +1,6 @@
 {
   den.aspects.screenlocker.hyprlock = {
-    nixos = { pkgs, ... }: {
-      fonts.packages = [ pkgs.maple-mono.NF ];
-      security.pam.services.hyprlock = { };
-    };
+    nixos.security.pam.services.hyprlock = { };
 
     homeManager =
       {
@@ -42,7 +39,7 @@
                 inner_color = lib.mkIf themed "$surface0";
                 outer_color = lib.mkIf themed "$accent";
 
-                font_family = "Maple Mono NF";
+                font_family = lib.mkOptionDefault "Maple Mono NF";
                 font_color = lib.mkIf themed "$text";
 
                 placeholder_text = "Enter Password";
