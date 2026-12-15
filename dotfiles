@@ -7,7 +7,7 @@ usage() {
 Commands:
   switch           Apply this flake
   update           Pull latest changes and switch
-  write-flake      Regenerate flake.nix
+  write-flake      Regenerate flake.nix and flake.lock
   facter           Generate facter.json for the current host (Linux only)
   install-nix      Install Nix with flakes enabled (macOS only)
 

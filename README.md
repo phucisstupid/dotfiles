@@ -76,7 +76,7 @@ Pull the latest changes from GitHub and apply the configuration.
 dotfiles update
 ```
 
-Regenerate `flake.nix` after editing `flake-file.inputs` in the module that owns the input.
+Regenerate `flake.nix` and `flake.lock` after enabling or disabling aspects or editing `flake-file.inputs`.
 
 ```sh
 dotfiles write-flake

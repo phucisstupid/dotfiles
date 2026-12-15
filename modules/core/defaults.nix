@@ -3,18 +3,14 @@
   den,
   ...
 }:
-{
-  flake-file.inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-    darwin = {
-      url = "github:nix-darwin/nix-darwin";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    home-manager = {
-      url = "github:nix-community/home-manager";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+let
+  homeManagerInput = {
+    url = "github:nix-community/home-manager";
+    inputs.nixpkgs.follows = "nixpkgs";
   };
+in
+{
+  flake-file.inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
   den = {
     default = {
@@ -44,7 +40,38 @@
       ];
     };
 
-    schema.host.includes = [ den.batteries.user-aspects ];
-    schema.user.classes = lib.mkDefault [ "homeManager" ];
+    schema = {
+      host.includes = [
+        den.batteries.user-aspects
+        (
+          { host, ... }:
+          lib.optionalAttrs (host.class == "darwin") {
+            flake-file.inputs.darwin = {
+              url = "github:nix-darwin/nix-darwin";
+              inputs.nixpkgs.follows = "nixpkgs";
+            };
+          }
+        )
+      ];
+      user = {
+        classes = lib.mkDefault [ "homeManager" ];
+        includes = [
+          (
+            { user, ... }:
+            lib.optionalAttrs (builtins.elem "homeManager" user.classes) {
+              flake-file.inputs.home-manager = homeManagerInput;
+            }
+          )
+        ];
+      };
+      home.includes = [
+        (
+          { home, ... }:
+          lib.optionalAttrs (home.class == "homeManager") {
+            flake-file.inputs.home-manager = homeManagerInput;
+          }
+        )
+      ];
+    };
   };
 }

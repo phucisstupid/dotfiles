@@ -6,15 +6,18 @@ let
   };
 in
 {
-  # TODO: Remove this input once nixpkgs packages Helium for both hosts.
-  flake-file.inputs.helium = {
-    url = "github:schembriaiden/helium-browser-nix-flake";
-    inputs.nixpkgs.follows = "nixpkgs";
-  };
-
   den.aspects.browser = {
     default.helium = asDefault;
     helium = {
+      # TODO: Remove this input once nixpkgs packages Helium for both hosts.
+      flake-file.inputs.helium = {
+        url = "github:schembriaiden/helium-browser-nix-flake";
+        inputs = {
+          nixpkgs.follows = "nixpkgs";
+          utils.follows = "flake-utils";
+        };
+      };
+
       default = asDefault;
       homeManager =
         {
