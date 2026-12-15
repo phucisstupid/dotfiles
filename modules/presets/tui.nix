@@ -2,6 +2,7 @@
   den.aspects.tui.includes = with den.aspects; [
     multiplexer.tmux
     cli.git
+    cli.ssh
     cli.gh
     cli.nh
     cli.fzf
