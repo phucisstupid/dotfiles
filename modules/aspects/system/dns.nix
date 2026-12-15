@@ -1,22 +1,18 @@
 let
   resolver =
     { servers, tlsHost }:
-    let
-      tlsServers = map (server: "${server}#${tlsHost}") servers;
-    in
     {
       darwin.networking.dns = servers;
 
       nixos = {
-        networking.nameservers = tlsServers;
+        networking.nameservers = map (server: "${server}#${tlsHost}") servers;
 
         services.resolved = {
           enable = true;
           settings.Resolve = {
-            DNSOverTLS = "true";
-            DNSSEC = "allow-downgrade";
+            DNSOverTLS = "opportunistic";
             Domains = [ "~." ];
-            FallbackDNS = tlsServers;
+            FallbackDNS = [ ];
           };
         };
       };
