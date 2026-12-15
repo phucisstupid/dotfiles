@@ -10,6 +10,7 @@
     cli.zoxide
     cli.atuin
     cli.delta
+    cli.difftastic
     cli.yazi
     cli.bat
     cli.btop
