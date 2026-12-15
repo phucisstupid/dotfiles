@@ -17,6 +17,8 @@
     cli.fastfetch
     cli.fd
     cli.ripgrep
+    cli.jq
+    cli.dust
     cli.pay-respects
     cli.direnv
     cli.mise
