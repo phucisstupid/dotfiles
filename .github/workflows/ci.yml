@@ -14,6 +14,24 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  LG_GRAM_EVAL_EXPR: |
+    let
+      flake = builtins.getFlake (toString ./.);
+      cfg = flake.nixosConfigurations.lg-gram.extendModules {
+        modules = [
+          {
+            hardware.facter.reportPath = builtins.toFile "facter.json" "{}";
+            fileSystems."/" = {
+              device = "/dev/null";
+              fsType = "ext4";
+            };
+          }
+        ];
+      };
+    in
+    cfg.config.system.build.toplevel.drvPath
+
 jobs:
   check-linux:
     runs-on: ubuntu-latest
@@ -28,32 +46,14 @@ jobs:
 
       - uses: DeterminateSystems/nix-installer-action@v23
 
-      - name: Check flake outputs and formatting
+      - name: Check formatting and flake-file
         run: |
-          nix flake show --no-write-lock-file
           nix build --no-link --no-write-lock-file \
             .#checks.x86_64-linux.treefmt \
             .#checks.x86_64-linux.check-flake-file
 
       - name: Evaluate lg-gram configuration
-        run: |
-          nix eval --impure --raw --expr '
-            let
-              flake = builtins.getFlake (toString ./.);
-              cfg = flake.nixosConfigurations.lg-gram.extendModules {
-                modules = [
-                  {
-                    hardware.facter.reportPath = builtins.toFile "facter.json" "{}";
-                    fileSystems."/" = {
-                      device = "/dev/null";
-                      fsType = "ext4";
-                    };
-                  }
-                ];
-              };
-            in
-            cfg.config.system.build.toplevel.drvPath
-          '
+        run: nix eval --impure --raw --expr "$LG_GRAM_EVAL_EXPR"
 
   check-darwin:
     runs-on: macos-latest
@@ -70,6 +70,7 @@ jobs:
 
       - name: Check flake and evaluate MacBook-Air configuration
         run: |
+          nix flake show --no-write-lock-file
           nix flake check --no-write-lock-file
           nix eval --raw --no-write-lock-file .#darwinConfigurations.MacBook-Air.system.drvPath
 
@@ -92,27 +93,10 @@ jobs:
         run: |
           nix flake update
           if ! git diff --quiet; then
-            nix flake show --no-write-lock-file
             nix build --no-link --no-write-lock-file \
               .#checks.x86_64-linux.treefmt \
               .#checks.x86_64-linux.check-flake-file
-            nix eval --impure --raw --expr '
-              let
-                flake = builtins.getFlake (toString ./.);
-                cfg = flake.nixosConfigurations.lg-gram.extendModules {
-                  modules = [
-                    {
-                      hardware.facter.reportPath = builtins.toFile "facter.json" "{}";
-                      fileSystems."/" = {
-                        device = "/dev/null";
-                        fsType = "ext4";
-                      };
-                    }
-                  ];
-                };
-              in
-              cfg.config.system.build.toplevel.drvPath
-            '
+            nix eval --impure --raw --expr "$LG_GRAM_EVAL_EXPR"
             git commit -am "chore: update flake.lock"
             git pull --rebase origin "$GITHUB_REF_NAME"
             git push
