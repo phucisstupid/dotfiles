@@ -1,4 +1,8 @@
 # Official Catppuccin hex palettes kept in pure Nix to avoid cross-arch IFD.
+# TODO: Remove local Starship/Limine/TTY palette workarounds once upstream
+# catppuccin/nix eliminates IFD (catppuccin/nix#392; tty/skim PR: catppuccin/nix#1089),
+# and remove local Ashell/JankyBorders wiring once upstream adds official
+# modules (catppuccin/nix#545 for JankyBorders).
 {
   latte = {
     rosewater = "#dc8a78";

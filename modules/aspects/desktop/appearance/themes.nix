@@ -25,6 +25,8 @@ in
         nixos =
           { config, ... }:
           {
+            # TODO: Switch Limine and TTY to upstream catppuccin/nix modules once
+            # IFD is eliminated (catppuccin/nix#392; tty/skim PR: catppuccin/nix#1089).
             boot.loader.limine.style = lib.mkIf config.boot.loader.limine.enable {
               wallpapers = lib.mkDefault [ ];
               backdrop = lib.mkDefault (stripHash colors.base);
@@ -92,6 +94,8 @@ in
         darwin =
           { config, ... }:
           {
+            # TODO: Remove local JankyBorders palette wiring once upstream
+            # catppuccin/nix adds an official module (catppuccin/nix#545).
             services.jankyborders = lib.mkIf config.services.jankyborders.enable {
               active_color = lib.mkDefault (argb accentHex);
               inactive_color = lib.mkDefault (argb colors.surface0);
@@ -110,8 +114,9 @@ in
               enable = true;
               autoEnable = true;
               inherit flavor accent;
-              # Avoid catppuccin/nix starship IFD (`importTOML` on a derivation)
-              # so Linux configs evaluate cleanly on macOS hosts.
+              # TODO: Re-enable catppuccin.starship and drop the local Starship
+              # palette workaround once upstream catppuccin/nix eliminates IFD
+              # (catppuccin/nix#392; tty/skim PR: catppuccin/nix#1089).
               starship.enable = false;
               cursors.enable = lib.mkIf isLinux (lib.mkDefault true);
               tmux.extraConfig = ''
@@ -132,6 +137,8 @@ in
                 palettes."catppuccin_${flavor}" = colors;
               };
 
+              # TODO: Remove local Ashell palette wiring once upstream
+              # catppuccin/nix adds an official port/module.
               ashell.settings.appearance = lib.mkIf config.programs.ashell.enable {
                 primary_color = {
                   base = lib.mkDefault accentHex;
