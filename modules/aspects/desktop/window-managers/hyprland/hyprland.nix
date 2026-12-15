@@ -64,7 +64,7 @@
                 }
                 {
                   name = "picture-in-picture";
-                  match.title = "^Picture[- ]in[- ]Picture$";
+                  match.title = "^Picture[- ]in[- ][Pp]icture$";
                   float = true;
                   pin = true;
                 }

@@ -13,6 +13,11 @@
       let
         brightnessctl = lib.getExe pkgs.brightnessctl;
         dpmsCmd = action: "hyprctl dispatch 'hl.dsp.dpms({ action = \"${action}\" })'";
+        fontFamily =
+          let
+            mono = config.fonts.fontconfig.defaultFonts.monospace;
+          in
+          if mono != [ ] then lib.head mono else "Maple Mono NF";
         lockSession = "loginctl lock-session";
         themed = (config.catppuccin.enable or false) && (config.catppuccin.hyprlock.enable or false);
       in
@@ -37,9 +42,9 @@
               };
 
               label = {
-                text = ''cmd[update:1000] echo "$(date +"%H:%M")"'';
+                text = "$TIME";
                 color = lib.mkIf themed "$text";
-                font_family = lib.mkOptionDefault "Maple Mono NF";
+                font_family = lib.mkOptionDefault fontFamily;
                 font_size = 96;
                 position = "0, 180";
                 halign = "center";
