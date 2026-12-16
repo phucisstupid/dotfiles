@@ -1,8 +1,13 @@
-{ lib, ... }:
+{ inputs, lib, ... }:
 let
   palettes = import ./_palette.nix;
 in
 {
+  flake-file.inputs.catppuccin = {
+    url = "github:catppuccin/nix";
+    inputs.nixpkgs.follows = "nixpkgs";
+  };
+
   den.aspects.appearance.theme =
     {
       name,
@@ -103,14 +108,15 @@ in
             inherit (pkgs.stdenv.hostPlatform) isLinux;
           in
           {
+            imports = [ inputs.catppuccin.homeModules.catppuccin ];
+
             catppuccin = {
               enable = true;
               autoEnable = true;
               inherit flavor accent;
-              # TODO: Re-enable catppuccin.bottom and catppuccin.starship (and drop
-              # the local Starship palette workaround) once upstream catppuccin/nix
-              # eliminates IFD (catppuccin/nix#392; tty/skim PR: catppuccin/nix#1089).
-              bottom.enable = false;
+              # TODO: Re-enable catppuccin.starship and drop the local Starship
+              # palette workaround once upstream catppuccin/nix eliminates IFD
+              # (catppuccin/nix#392; tty/skim PR: catppuccin/nix#1089).
               starship.enable = false;
               cursors.enable = lib.mkIf isLinux (lib.mkDefault true);
             };

@@ -6,112 +6,95 @@
   };
 
   den.aspects.editor.lazyvim.homeManager =
+    { lib, options, ... }:
     {
-      config,
-      lib,
-      pkgs,
-      ...
-    }:
-    let
-      themed = config.catppuccin.enable;
-      inherit (config.catppuccin) flavor;
-      installColorschemes = lib.concatMapStringsSep ", " (c: ''"${c}"'') (
-        lib.optional themed "catppuccin"
-        ++ [
-          "tokyonight"
-          "habamax"
-        ]
-      );
-    in
-    {
-      catppuccin.nvim.enable = false;
+      config = {
+        programs.neovim = {
+          enable = true;
+          viAlias = true;
+        };
 
-      programs.neovim = {
-        enable = true;
-        viAlias = true;
-        extraPackages = with pkgs; [
-          curl
-          fd
-          git
-          nodejs
-          ripgrep
-          tree-sitter
-        ];
-      };
+        xdg.configFile = {
+          "nvim/init.lua".text = ''
+            -- Keep mutable LazyVim state out of the Nix-managed config directory.
+            vim.g.lazyvim_json = vim.fn.stdpath("data") .. "/lazyvim.json"
 
-      xdg.configFile = {
-        "nvim/init.lua".text = ''
-          -- Keep mutable LazyVim state out of the Nix-managed config directory.
-          vim.g.lazyvim_json = vim.fn.stdpath("data") .. "/lazyvim.json"
+            local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
+            if not (vim.uv or vim.loop).fs_stat(lazypath) then
+              local lazyrepo = "https://github.com/folke/lazy.nvim.git"
+              local out = vim.fn.system({
+                "git",
+                "clone",
+                "--filter=blob:none",
+                "--branch=stable",
+                lazyrepo,
+                lazypath,
+              })
+              if vim.v.shell_error ~= 0 then
+                vim.api.nvim_echo({
+                  { "Failed to clone lazy.nvim:\n", "ErrorMsg" },
+                  { out, "WarningMsg" },
+                  { "\nPress any key to exit..." },
+                }, true, {})
+                vim.fn.getchar()
+                os.exit(1)
+              end
+            end
+            vim.opt.rtp:prepend(lazypath)
 
-          -- Load lazy.nvim from the Nix store (pinned via flake.lock) rather than
-          -- cloning an unpinned upstream branch at runtime.
-          vim.opt.rtp:prepend("${pkgs.vimPlugins.lazy-nvim}")
+            require("config.lazy")
+          '';
 
-          require("config.lazy")
-        '';
-
-        "nvim/lua/config/lazy.lua".text = ''
-          -- Hybrid plugin model: lazy.nvim itself is pinned via flake.lock, while
-          -- LazyVim plugins remain mutably managed in stdpath("data")/lazy and pinned
-          -- per machine in stdpath("data")/lazy-lock.json. Background update checks
-          -- are disabled; run :Lazy update explicitly when bumping plugin revisions.
-          require("lazy").setup({
-            spec = {
-              { "LazyVim/LazyVim", import = "lazyvim.plugins" },
-              { import = "lazyvim.plugins.extras.ai.copilot" },
-              { import = "lazyvim.plugins.extras.coding.yanky" },
-              { import = "lazyvim.plugins.extras.lang.nix" },
-              { import = "lazyvim.plugins.extras.lang.python" },
-              { import = "lazyvim.plugins.extras.lang.markdown" },
-              { import = "lazyvim.plugins.extras.util.mini-hipatterns" },${lib.optionalString themed ''
-
-                { import = "plugins" },''}
-            },
-            defaults = {
-              lazy = false,
-              version = false,
-            },
-            lockfile = vim.fn.stdpath("data") .. "/lazy-lock.json",
-            install = {
-              colorscheme = { ${installColorschemes} },
-            },
-            checker = {
-              enabled = false,
-              notify = false,
-            },
-            performance = {
-              rtp = {
-                disabled_plugins = {
-                  "gzip",
-                  "tarPlugin",
-                  "tohtml",
-                  "tutor",
-                  "zipPlugin",
+          "nvim/lua/config/lazy.lua".text = ''
+            require("lazy").setup({
+              spec = {
+                { "LazyVim/LazyVim", import = "lazyvim.plugins" },
+                { import = "lazyvim.plugins.extras.ai.copilot" },
+                { import = "lazyvim.plugins.extras.coding.yanky" },
+                { import = "lazyvim.plugins.extras.lang.nix" },
+                { import = "lazyvim.plugins.extras.lang.python" },
+                { import = "lazyvim.plugins.extras.lang.markdown" },
+                { import = "lazyvim.plugins.extras.util.mini-hipatterns" },
+                { import = "plugins" },
+              },
+              defaults = {
+                lazy = false,
+                version = false,
+              },
+              lockfile = vim.fn.stdpath("data") .. "/lazy-lock.json",
+              install = {
+                colorscheme = { "catppuccin", "tokyonight", "habamax" },
+              },
+              checker = {
+                enabled = true,
+                notify = false,
+              },
+              performance = {
+                rtp = {
+                  disabled_plugins = {
+                    "gzip",
+                    "tarPlugin",
+                    "tohtml",
+                    "tutor",
+                    "zipPlugin",
+                  },
                 },
               },
-            },
-          })
-        '';
-      }
-      // lib.optionalAttrs themed {
-        "nvim/lua/plugins/colorscheme.lua".text = ''
-          return {
-            {
-              "catppuccin/nvim",
-              name = "catppuccin",
-              opts = {
-                flavour = "${flavor}",
-              },
-            },
-            {
+            })
+          '';
+
+          "nvim/lua/plugins/colorscheme.lua".text = ''
+            return {
               "LazyVim/LazyVim",
               opts = {
                 colorscheme = "catppuccin-nvim",
               },
-            },
-          }
-        '';
+            }
+          '';
+        };
+      }
+      // lib.optionalAttrs (options ? catppuccin.nvim.enable) {
+        catppuccin.nvim.enable = false;
       };
     };
 }

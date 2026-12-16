@@ -1,6 +1,6 @@
 {
   den.aspects.cli.difftastic.homeManager =
-    { config, lib, ... }:
+    { lib, ... }:
     {
       programs = {
         difftastic = {
@@ -11,14 +11,12 @@
           };
         };
 
-        lazygit.settings = lib.mkIf config.programs.lazygit.enable {
-          git.diffRenderers = lib.mkAfter [
-            {
-              type = "extDiff";
-              command = "difft --color=always";
-            }
-          ];
-        };
+        lazygit.settings.git.diffRenderers = lib.mkAfter [
+          {
+            type = "extDiff";
+            command = "difft --color=always";
+          }
+        ];
       };
     };
 }

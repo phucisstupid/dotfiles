@@ -18,7 +18,9 @@ static NSURL *terminalURL(NSWorkspace *workspace, NSString *name) {
   return path ? [NSURL fileURLWithPath:path] : nil;
 }
 
-static NSURL *homeURL(void) { return [NSURL fileURLWithPath:NSHomeDirectory() isDirectory:YES]; }
+static NSURL *homeURL(void) {
+  return [NSURL fileURLWithPath:NSHomeDirectory() isDirectory:YES];
+}
 
 static BOOL openGhosttyWindow(void) {
   // Ghostty can read the folder after we exit. Reuse one named pasteboard so
@@ -41,7 +43,6 @@ static id findNewWindow(id element, NSArray *attributes) {
     return nil;
 
   NSArray *values = CFBridgingRelease(result);
-  if (values.count != 4) return nil;
   if (([values[0] isEqual:@"n"] || [values[0] isEqual:@"N"]) &&
       [values[1] isEqual:@(kAXMenuItemModifierNone)] && [values[2] isEqual:@YES]) {
     return element;
@@ -76,9 +77,6 @@ static int pressNewWindow(NSRunningApplication *app) {
   if (AXUIElementPerformAction((__bridge AXUIElementRef)item, kAXPressAction) != kAXErrorSuccess) {
     return fail(@"Could not open a new window");
   }
-  // activateWithOptions:0 is not deprecated (only NSApplicationActivateIgnoringOtherApps was
-  // deprecated) and works from headless background CLI processes on macOS 14+, unlike cooperative
-  // activateFromApplication:options:.
   [app activateWithOptions:0];
   return EXIT_SUCCESS;
 }
@@ -110,22 +108,15 @@ int main(int argc, const char *argv[]) {
     }
 
     NSWorkspaceOpenConfiguration *config = NSWorkspaceOpenConfiguration.configuration;
-    __block BOOL done = NO;
-    __block int status = EXIT_FAILURE;
-    CFRunLoopRef mainLoop = CFRunLoopGetMain();
     void (^finish)(NSRunningApplication *, NSError *) =
         ^(NSRunningApplication *app, NSError *error) {
           (void)app;
-          dispatch_async(dispatch_get_main_queue(), ^{
-            status = error ? fail(error.localizedDescription) : EXIT_SUCCESS;
-            done = YES;
-            CFRunLoopStop(mainLoop);
-          });
+          exit(error ? fail(error.localizedDescription) : EXIT_SUCCESS);
         };
     if (ghostty) {
-      // Restoring a session skips Ghostty's initial window. Open $HOME as part of the launch
-      // instead of invoking the service before Ghostty is ready, which causes LaunchServices to
-      // send a reopen event and open a second window.
+      // Restoring a session skips Ghostty's initial window. Open $HOME as part of
+      // the launch instead of invoking the service before Ghostty is ready, which
+      // causes LaunchServices to send a reopen event and open a second window.
       config.arguments = @[ @"--initial-window=false" ];
       [workspace openURLs:@[ homeURL() ]
           withApplicationAtURL:url
@@ -139,15 +130,6 @@ int main(int argc, const char *argv[]) {
       }
       [workspace openApplicationAtURL:url configuration:config completionHandler:finish];
     }
-
-    const CFAbsoluteTime deadline = CFAbsoluteTimeGetCurrent() + 10.0;
-    while (!done) {
-      const CFTimeInterval remaining = deadline - CFAbsoluteTimeGetCurrent();
-      if (remaining <= 0) break;
-      if (CFRunLoopRunInMode(kCFRunLoopDefaultMode, remaining, true) == kCFRunLoopRunTimedOut) {
-        break;
-      }
-    }
-    return done ? status : fail(@"Timed out waiting for application launch");
+    CFRunLoopRun();
   }
 }

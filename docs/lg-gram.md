@@ -1,10 +1,10 @@
 # lg-gram local hardware setup
 
-Run these commands on the laptop from a running NixOS installation. NixOS Facter detects hardware and drivers, and NixOS also needs the mount declarations for `/` and the boot partition from the laptop's hardware configuration.
+Run these commands on the laptop from a running NixOS installation. NixOS Facter detects hardware and drivers. NixOS also needs the mount declarations for `/` and the boot partition from the laptop's hardware configuration.
 
-Linux deployments keep machine-specific hardware files in an out-of-repo local flake instead of committing them to this repository (`modules/hosts/*/facter.json` is gitignored). The `dotfiles` launcher targets `${DOTFILES_LOCAL_FLAKE:-${XDG_CONFIG_HOME:-$HOME/.config}/<host>-nixos}` by default (`$HOME/.config/lg-gram-nixos` for `lg-gram`).
+Keep both files outside the repository in a local flake. Set `DOTFILES_LOCAL_FLAKE` to use a custom directory.
 
-From the dotfiles checkout, generate both hardware files in the local flake directory:
+From the dotfiles checkout, generate the report and hardware configuration.
 
 ```sh
 dotfiles_checkout=$(pwd -P)
@@ -15,7 +15,7 @@ sudo nixos-generate-config --show-hardware-config > "$local_flake/hardware-confi
 
 Check that `hardware-configuration.nix` describes the laptop's intended mounts. If your installation keeps its mount settings in another module, copy the relevant declarations into the local hardware module.
 
-Create `flake.nix` in the local directory. Replace `/absolute/path/to/dotfiles` with the value of `dotfiles_checkout` above. Direct NixOS builds without `hardware.facter.reportPath` and root `fileSystems."/"` fail fast while keeping `nix flake show` working; this local flake supplies both hardware files cleanly. If your EFI system partition is mounted somewhere other than `/boot`, uncomment `boot.loader.efi.efiSysMountPoint` and set it to the actual mount path so Limine installs to the right partition.
+Create `$local_flake/flake.nix` and replace `/absolute/path/to/dotfiles` with the value of `dotfiles_checkout`. If the EFI partition is mounted outside `/boot`, uncomment `boot.loader.efi.efiSysMountPoint` and set it to the actual mount path.
 
 ```nix
 {
@@ -35,24 +35,22 @@ Create `flake.nix` in the local directory. Replace `/absolute/path/to/dotfiles` 
 }
 ```
 
-Build the configuration, then switch when the build succeeds. The launcher automatically targets `path:$local_flake` with `--override-input dotfiles .` and runs `nh` via `--inputs-from .` if `nh` is not yet installed:
+Build the configuration, then switch when the build succeeds. Both commands use this checkout for the `dotfiles` input. The launcher can run `nh` through Nix if needed.
 
 ```sh
 ./dotfiles build -H lg-gram
 ./dotfiles switch -H lg-gram
 ```
 
-Set `DOTFILES_LOCAL_FLAKE=/path/to/flake` if you store the local flake somewhere other than `${XDG_CONFIG_HOME:-$HOME/.config}/lg-gram-nixos`.
-
 ## Updates
 
-From a clean `main` checkout, run:
+From a clean `main` checkout, run the update command.
 
 ```sh
 dotfiles update -H lg-gram
 ```
 
-This verifies the repository is clean on `main`, fast-forwards `main`, refreshes the local flake's `dotfiles` input (`nix flake update dotfiles --flake "path:$local_flake"`), and switches while keeping both hardware files in the local flake directory.
+The launcher fast-forwards `main`, refreshes the local flake’s `dotfiles` input, and switches to the new configuration.
 
 To refresh the hardware report after hardware or firmware changes, run `dotfiles facter -H lg-gram`.
 
@@ -105,38 +103,16 @@ Then install NixOS to `/mnt`:
 sudo nixos-install --flake "path:$local_flake#lg-gram"
 ```
 
-After booting into the installed system, clone this repository to a permanent location (such as `~/dotfiles`) and copy the install flake into a user-owned directory so unprivileged `dotfiles update` and `dotfiles facter` can write `flake.lock` and `facter.json` (do not point `DOTFILES_LOCAL_FLAKE` at a root-owned `/etc/nixos`):
+After the first boot, clone this repository to a permanent location such as `~/dotfiles`. Copy the hardware flake to a directory you own so the launcher can update it.
 
 ```sh
-mkdir -p "$HOME/.config/lg-gram-nixos"
-sudo cp /etc/nixos/flake.nix /etc/nixos/flake.lock /etc/nixos/facter.json "$HOME/.config/lg-gram-nixos/"
-sudo chown -R "$USER:users" "$HOME/.config/lg-gram-nixos"
+local_flake="${DOTFILES_LOCAL_FLAKE:-${XDG_CONFIG_HOME:-$HOME/.config}/lg-gram-nixos}"
+mkdir -p "$local_flake"
+sudo install -m 600 -o "$(id -un)" -g "$(id -gn)" \
+  /etc/nixos/flake.nix /etc/nixos/facter.json "$local_flake/"
 ```
 
-Then update `inputs.dotfiles.url` in `$HOME/.config/lg-gram-nixos/flake.nix` to point at your checkout (for example `git+file:///home/phuclee/dotfiles`). If you prefer keeping the local flake at a custom path (such as `/etc/nixos`), ensure the directory and its files are writable by your user before setting `DOTFILES_LOCAL_FLAKE`.
-
-## DNS-over-TLS and captive portals
-
-`lg-gram` includes `dns.cloudflare`, which enforces strict Cloudflare DNS-over-TLS (`DNSOverTLS = "true"`, `Domains = [ "~." ]`, `FallbackDNS = [ ]`) and keeps NetworkManager out of DNS management (`networking.networkmanager.dns = "none"` and `systemd-resolved = false`) so DHCP-assigned DNS servers cannot leak plaintext queries.
-
-The trade-off is that captive-portal Wi-Fi networks, networks blocking outbound TCP port 853, or corporate/VPN split-DNS configurations pushed by NetworkManager will not resolve until temporarily relaxed:
-
-- **Temporary runtime workaround** (for a captive portal or blocked port 853 on interface `wlan0`, reset automatically on reconnect or reboot):
-
-```sh
-# Inspect the DHCP-assigned DNS server on the Wi-Fi connection:
-nmcli -g IP4.DNS device show wlan0
-
-# Temporarily allow plaintext/opportunistic DNS on wlan0 to complete portal sign-in:
-sudo resolvectl dns wlan0 <gateway-or-dhcp-dns-ip>
-sudo resolvectl dnsovertls wlan0 no
-sudo resolvectl domain wlan0 '~.'
-
-# Restore strict DoT once signed in (or toggle Wi-Fi):
-sudo resolvectl revert wlan0
-```
-
-- **Declarative host opt-out** (for networks requiring VPN/corporate split DNS or opportunistic DoT): switch `dns.cloudflare` to `dns.cloudflare.opportunistic` (or `dns.google.opportunistic`) in `modules/hosts/lg-gram/host.nix` to opt out cleanly without override priority boilerplate. If you keep strict `dns.cloudflare` and want to override `networking.networkmanager.dns` directly on a host, use `lib.mkOverride 80` (or `lib.mkForce`) because strict DNS sets priority 90 to beat nixpkgs `resolved.nix`'s priority-100 default (`services.resolved.settings.Resolve.*` and `systemd-resolved` use `lib.mkDefault` and can be overridden directly).
+Set `inputs.dotfiles.url` in `$local_flake/flake.nix` to your checkout (for example `git+file:///home/phuclee/dotfiles`). Run `./dotfiles build -H lg-gram` in that checkout to verify the local setup.
 
 ## Fingerprint authentication
 

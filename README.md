@@ -25,13 +25,13 @@ cd dotfiles
 
 ### macOS
 
-Install Determinate Nix if needed (matches `nix.enable = false` in [`MacBook-Air/host.nix`](modules/hosts/MacBook-Air/host.nix)). The launcher command downloads the official Universal `Determinate.pkg`, verifies its Apple signature, notarization, and Determinate Systems Team ID (`X3JQ4VPJZ6`) with `pkgutil --check-signature`, and installs it via `sudo installer` (or install manually from [Determinate Systems](https://docs.determinate.systems/)).
+If needed, install Determinate Nix. The launcher verifies the package signature, Apple notarization, and Determinate Systems team ID before running the installer.
 
 ```sh
 ./dotfiles install-nix
 ```
 
-After installing Nix, open a new terminal, return to the checkout, and apply the configuration:
+For the existing `MacBook-Air` setup, open a new terminal, return to the checkout, and apply the configuration.
 
 ```sh
 ./dotfiles switch
@@ -39,15 +39,14 @@ After installing Nix, open a new terminal, return to the checkout, and apply the
 
 ### Linux (NixOS)
 
-Start from an existing NixOS installation (or a live ISO for a fresh Disko install). Linux hosts deploy through an out-of-repo local hardware flake so machine-specific `facter.json` and filesystem mounts never enter this repository (`modules/hosts/*/facter.json` is gitignored).
-
-For `lg-gram`, follow [docs/lg-gram.md](docs/lg-gram.md) to create the local hardware flake at `~/.config/lg-gram-nixos` (or set `DOTFILES_LOCAL_FLAKE`), then run `./dotfiles switch`.
+Follow the [lg-gram setup guide](docs/lg-gram.md) for an existing NixOS system or a fresh Disko installation. Keep the hardware report and mount declarations in a local flake outside this repository.
 
 ### Adding a new host
 
-- Put your user configuration in `modules/users/<username>.nix`, set `den.users.<username>` (`fullName` and `email`, required by `modules/core/defaults.nix`, or import `modules/users/_identity.nix`), and name the user aspect to match your account. See [`wow.nix`](modules/users/wow.nix) and [`phuclee.nix`](modules/users/phuclee.nix) for examples.
-- Copy the example host directory to `modules/hosts/<hostname>/`, using [`MacBook-Air`](modules/hosts/MacBook-Air/) for macOS or [`lg-gram`](modules/hosts/lg-gram/) for Linux. Update the host and user names throughout the copied files. The macOS `host.nix` imports `./_homebrew.nix` and `./_system-defaults.nix`, so both files are required. On Linux, rename or remove `flake.nixosModules.lg-gram-disko` if you copied `lg-gram/` so module output names do not collide.
-- Stage the new modules so the Git-backed flake can see them (never commit `facter.json`).
+- Put your user configuration in `modules/users/<username>.nix` and name the user aspect to match your account. See [`wow.nix`](modules/users/wow.nix) and [`phuclee.nix`](modules/users/phuclee.nix) for examples.
+- Copy the entire [`MacBook-Air`](modules/hosts/MacBook-Air/) or [`lg-gram`](modules/hosts/lg-gram/) directory to `modules/hosts/<hostname>/`. Update the host name, account, `fullName`, and `email`. Keep `_homebrew.nix` and `_system-defaults.nix` on macOS. On Linux, rename or remove `flake.nixosModules.lg-gram-disko` so the two hosts have distinct outputs.
+
+Stage the new modules so the Git-backed flake can see them. Keep `facter.json` out of Git.
 
 ```sh
 user=$(id -un)
@@ -55,13 +54,13 @@ host=$(hostname -s)
 git add "modules/users/$user.nix" "modules/hosts/$host/"
 ```
 
-- On Linux, create your out-of-repo local hardware flake at `${DOTFILES_LOCAL_FLAKE:-${XDG_CONFIG_HOME:-$HOME/.config}/$host-nixos}` following [docs/lg-gram.md](docs/lg-gram.md) and generate its hardware report:
+On Linux, follow the [hardware setup guide](docs/lg-gram.md) for the new host. The launcher creates the local directory when you generate its report.
 
 ```sh
 ./dotfiles facter -H "$host"
 ```
 
-- Apply the configuration for the new host:
+Apply the configuration for the new host.
 
 ```sh
 ./dotfiles switch -H "$host"
@@ -69,7 +68,7 @@ git add "modules/users/$user.nix" "modules/hosts/$host/"
 
 ## Usage
 
-On Linux, `build`, `switch`, `update`, and `facter` target the out-of-repo local hardware flake at `${DOTFILES_LOCAL_FLAKE:-${XDG_CONFIG_HOME:-$HOME/.config}/<host>-nixos}` (see [docs/lg-gram.md](docs/lg-gram.md)) and override its `dotfiles` input with this checkout.
+On Linux, `build`, `switch`, `update`, and `facter` use `$XDG_CONFIG_HOME/<host>-nixos` (usually `~/.config/<host>-nixos`). Set `DOTFILES_LOCAL_FLAKE` to override this directory.
 
 Build the configuration without activating it and inspect the package diff. Pass `-H <hostname>` (or `--host=<hostname>`) if the short hostname differs from the flake output name, and `-- <args>` to forward extra flags to `nh`.
 
@@ -83,19 +82,19 @@ Apply the configuration for the current host.
 dotfiles switch
 ```
 
-Require a clean working tree on `main`, fast-forward `main` from GitHub, refresh the local flake's `dotfiles` input on Linux, and apply the configuration.
+From a clean `main` checkout, fast-forward the branch and apply it. Linux also refreshes the local flake’s `dotfiles` input.
 
 ```sh
 dotfiles update
 ```
 
-Run launcher syntax check and build all `.#checks.<system>.*` flake checks (including sandboxed launcher unit tests) with IFD disabled for the current supported system (`aarch64-darwin` or `x86_64-linux`).
+Run the launcher tests, formatting checks, and host evaluation with import from derivation disabled on `aarch64-darwin` or `x86_64-linux`.
 
 ```sh
 dotfiles check
 ```
 
-Format and lint repository files (`nixfmt`, `deadnix`, `statix`, `shfmt`, `shellcheck`, `actionlint`, `clang-format`).
+Format and lint repository files (`nixfmt`, `deadnix`, `statix`, `shfmt`, `shellcheck`, `actionlint`).
 
 ```sh
 dotfiles fmt

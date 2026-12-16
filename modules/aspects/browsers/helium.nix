@@ -23,38 +23,35 @@ in
   # TODO: Remove this input once nixpkgs packages Helium for both hosts.
   flake-file.inputs.helium = {
     url = "github:schembriaiden/helium-browser-nix-flake";
-    inputs = {
-      nixpkgs.follows = "nixpkgs";
-      utils.inputs.systems.follows = "systems";
-    };
+    inputs.nixpkgs.follows = "nixpkgs";
   };
 
   den.aspects.browser = {
     default.helium = asDefault;
     helium.homeManager =
       {
+        config,
         lib,
         pkgs,
         ...
       }:
       let
-        inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux system;
+        inherit (pkgs.stdenv.hostPlatform) isDarwin system;
         extensionIds = import ./_extensions.nix;
-        mkExtensionFiles =
-          dir:
-          lib.genAttrs (map (id: "${dir}/${id}.json") extensionIds) (_: {
-            text = builtins.toJSON {
-              # Helium resolves this URL through its extension download service.
-              external_update_url = "https://update-url-to-be-replaced.qjz9zk";
-            };
-          });
+        extensionDir =
+          if isDarwin then
+            "Library/Application Support/net.imput.helium/External Extensions"
+          else
+            "${config.xdg.configHome}/net.imput.helium/External Extensions";
       in
       {
         home.packages = [ inputs.helium.packages.${system}.default ];
-        home.file = lib.mkIf isDarwin (
-          mkExtensionFiles "Library/Application Support/net.imput.helium/External Extensions"
-        );
-        xdg.configFile = lib.mkIf isLinux (mkExtensionFiles "net.imput.helium/External Extensions");
+        home.file = lib.genAttrs (map (id: "${extensionDir}/${id}.json") extensionIds) (_: {
+          text = builtins.toJSON {
+            # Helium resolves this URL through its extension download service.
+            external_update_url = "https://update-url-to-be-replaced.qjz9zk";
+          };
+        });
       };
   };
 }

@@ -21,13 +21,8 @@ in
       shfmt.enable = true;
       shellcheck.enable = true;
       actionlint.enable = true;
-      clang-format.enable = true;
     };
     settings.formatter = {
-      clang-format = {
-        includes = [ "*.m" ];
-        options = [ "--style={BasedOnStyle: Google, ColumnLimit: 100}" ];
-      };
       shfmt.includes = shIncludes;
       shellcheck.includes = shIncludes;
     };

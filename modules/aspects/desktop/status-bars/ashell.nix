@@ -1,15 +1,13 @@
-{ den, ... }:
-{
+{ den, lib, ... }: {
   den.aspects.status-bar.ashell = {
-    includes = [ den.aspects.app.vicinae ];
+    includes = [
+      ({ host, ... }: {
+        includes = lib.optional (lib.hasSuffix "-linux" host.system) den.aspects.app.vicinae;
+      })
+    ];
 
     homeManager =
-      {
-        config,
-        lib,
-        pkgs,
-        ...
-      }:
+      { config, pkgs, ... }:
       let
         terminal = config.home.sessionVariables.TERMINAL or (lib.getExe pkgs.ghostty);
       in

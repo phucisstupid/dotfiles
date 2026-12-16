@@ -1,5 +1,4 @@
 {
-  inputs,
   lib,
   den,
   ...
@@ -15,21 +14,20 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    catppuccin = {
-      url = "github:catppuccin/nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
   };
 
   den = {
     default = {
-      nixos.nix.settings.experimental-features = [
-        "nix-command"
-        "flakes"
-      ];
+      nixos = {
+        system.stateVersion = "26.11";
+        nix.settings.experimental-features = [
+          "nix-command"
+          "flakes"
+        ];
+      };
+      darwin.system.stateVersion = 7;
       homeManager = {
-        imports = [ inputs.catppuccin.homeModules.catppuccin ];
-        catppuccin.enable = lib.mkDefault false;
+        home.stateVersion = "26.11";
         xdg.enable = true;
       };
 
@@ -37,6 +35,7 @@
         useUserPackages = true;
         useGlobalPkgs = true;
         backupFileExtension = "backup";
+        overwriteBackup = true;
       };
 
       includes = with den.batteries; [
@@ -47,25 +46,7 @@
 
     migrations.user-host-content.acknowledged = true;
 
-    schema = {
-      host.includes = [ den.batteries.user-aspects ];
-      user = {
-        classes = lib.mkDefault [ "homeManager" ];
-        imports = [
-          {
-            options = {
-              fullName = lib.mkOption {
-                type = lib.types.str;
-                description = "Display and VCS commit name for the user.";
-              };
-              email = lib.mkOption {
-                type = lib.types.str;
-                description = "VCS commit email address for the user.";
-              };
-            };
-          }
-        ];
-      };
-    };
+    schema.host.includes = [ den.batteries.user-aspects ];
+    schema.user.classes = lib.mkDefault [ "homeManager" ];
   };
 }

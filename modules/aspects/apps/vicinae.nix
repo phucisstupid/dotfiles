@@ -6,10 +6,7 @@
 {
   flake-file.inputs.vicinae-extensions = {
     url = "github:vicinaehq/extensions";
-    inputs = {
-      nixpkgs.follows = "nixpkgs";
-      systems.follows = "systems";
-    };
+    inputs.nixpkgs.follows = "nixpkgs";
   };
 
   den.aspects.app.vicinae.homeManager =

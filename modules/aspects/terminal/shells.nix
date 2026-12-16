@@ -50,9 +50,6 @@ in
 
     homeManager =
       { config, ... }:
-      let
-        themed = config.catppuccin.enable;
-      in
       {
         home = {
           sessionPath = [ "${config.home.homeDirectory}/.local/bin" ];
@@ -73,13 +70,13 @@ in
               character = {
                 success_symbol = "[❯](green)";
                 error_symbol = "[✗](red)";
-                vimcmd_symbol = if themed then "[❮](subtext1)" else "[❮](white)";
+                vimcmd_symbol = "[❮](subtext1)";
               };
               directory = {
                 truncation_length = 4;
-                style = if themed then "bold lavender" else "bold blue";
+                style = "bold lavender";
               };
-              git_branch.style = if themed then "bold mauve" else "bold purple";
+              git_branch.style = "bold mauve";
               git_metrics.disabled = false;
               direnv.disabled = false;
               battery.display = [ { threshold = 30; } ];

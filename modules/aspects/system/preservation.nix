@@ -87,12 +87,7 @@
                 mode = "0700";
               }
               "/var/lib/upower"
-            ]
-            ++ lib.optional config.services.greetd.enable {
-              directory = "/var/cache/tuigreet";
-              user = "greeter";
-              group = "greeter";
-            };
+            ];
           };
         };
       };
@@ -129,12 +124,8 @@
                 builtins.isString s
                 && s != ""
                 && !(lib.hasPrefix "/" s)
-                && (
-                  let
-                    segments = lib.splitString "/" s;
-                  in
-                  !(lib.elem ".." segments) && !(lib.elem "." segments)
-                )
+                && !(lib.hasInfix ".." s)
+                && !(builtins.elem "." (lib.splitString "/" s))
                 && normalizeSubpath s != "";
               pathsOverlap =
                 a: b:

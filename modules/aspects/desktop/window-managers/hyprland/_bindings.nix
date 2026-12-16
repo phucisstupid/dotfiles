@@ -12,7 +12,6 @@ let
   grimblast = lib.getExe pkgs.grimblast;
   playerctl = lib.getExe pkgs.playerctl;
   brightnessctl = lib.getExe pkgs.brightnessctl;
-  wpctl = lib.getExe' pkgs.wireplumber "wpctl";
   modKey = key: lua ''mod .. " + ${key}"'';
   bindArgs = key: action: extraArgs: {
     _args = [
@@ -58,14 +57,14 @@ in
   (bindMod "CTRL + V" (exec "${vicinae} deeplink vicinae://launch/clipboard/history"))
 
   # Audio & Media Controls
-  (bindKeyFlags "XF86AudioRaiseVolume" (exec "${wpctl} set-volume @DEFAULT_AUDIO_SINK@ 5%+ -l 1.0")
+  (bindKeyFlags "XF86AudioRaiseVolume" (exec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+ -l 1.0")
     lockedRepeating
   )
-  (bindKeyFlags "XF86AudioLowerVolume" (exec "${wpctl} set-volume @DEFAULT_AUDIO_SINK@ 5%-")
+  (bindKeyFlags "XF86AudioLowerVolume" (exec "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")
     lockedRepeating
   )
-  (bindKeyFlags "XF86AudioMute" (exec "${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle") locked)
-  (bindKeyFlags "XF86AudioMicMute" (exec "${wpctl} set-mute @DEFAULT_AUDIO_SOURCE@ toggle") locked)
+  (bindKeyFlags "XF86AudioMute" (exec "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle") locked)
+  (bindKeyFlags "XF86AudioMicMute" (exec "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle") locked)
   (bindKeyFlags "XF86AudioPlay" (exec "${playerctl} play-pause") locked)
   (bindKeyFlags "XF86AudioStop" (exec "${playerctl} stop") locked)
   (bindKeyFlags "XF86AudioPrev" (exec "${playerctl} previous") locked)

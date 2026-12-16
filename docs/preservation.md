@@ -17,7 +17,7 @@ Under `/persist` (`fileSystems."/persist".neededForBoot = lib.mkDefault true`):
 
 - **Early initrd files (`inInitrd = true`)**:
   - `/etc/machine-id` (symlink with `configureParent = true`, seeded with `uninitialized` via initrd `tmpfiles` when missing so `ConditionFirstBoot` and `systemd-machine-id-commit.service` persist a generated machine ID to `/persist/etc/machine-id` on fresh installs without overwriting existing IDs)
-  - `/etc/ssh/ssh_host_{ed25519,rsa}_key` (plus any other `/etc/ssh/*` keys configured in `services.openssh.hostKeys`, and their `.pub` counterparts) via symlinks with `configureParent = true` (relying on `preservation`'s default `createLinkTarget = false`), so missing keys never cause boot errors and existing keys are available before activation
+  - `/etc/ssh/ssh_host_{ed25519,rsa}_key` (plus any other `/etc/ssh/*` keys configured in `services.openssh.hostKeys`, and their `.pub` counterparts) via symlinks with `configureParent = true` and `createLinkTarget = false`, so missing keys never cause boot errors and existing keys are available before activation
 - **System directories**:
   - `/var/lib/nixos` (`inInitrd = true`, UID/GID maps)
   - `/var/lib/systemd` (timers, rfkill, backlight, coredumps, linger, random-seed)
@@ -26,7 +26,6 @@ Under `/persist` (`fileSystems."/persist".neededForBoot = lib.mkDefault true`):
   - `/var/lib/bluetooth` (`0700`)
   - `/var/lib/fprint` (`0700`)
   - `/var/lib/upower`
-  - `/var/cache/tuigreet` (when `services.greetd.enable` is true; owned by `greeter:greeter`, for `tuigreet --remember` / `--remember-session`)
 
 ## Preparing the `@persist` Btrfs subvolume
 
@@ -60,13 +59,12 @@ fileSystems."/persist" = {
 Copy existing system state into `/persist` before enabling rollback so UID/GID maps, Wi-Fi profiles, Bluetooth pairings, fingerprints, machine ID, and SSH host keys survive the first reset:
 
 ```sh
-sudo mkdir -p /persist/etc/ssh /persist/etc/NetworkManager /persist/var/lib /persist/var/cache
+sudo mkdir -p /persist/etc/ssh /persist/etc/NetworkManager /persist/var/lib
 sudo cp -a /etc/machine-id /persist/etc/machine-id
 sudo cp -a /etc/NetworkManager/system-connections /persist/etc/NetworkManager/
 for dir in nixos systemd NetworkManager bluetooth fprint upower; do
   [ -d "/var/lib/$dir" ] && sudo cp -a "/var/lib/$dir" /persist/var/lib/
 done
-[ -d /var/cache/tuigreet ] && sudo cp -a /var/cache/tuigreet /persist/var/cache/
 for key in /etc/ssh/ssh_host_*; do
   [ -e "$key" ] && sudo cp -a "$key" /persist/etc/ssh/
 done
@@ -140,12 +138,10 @@ In `modules/hosts/lg-gram/host.nix`:
 
 ```nix
 includes = with den.aspects; [
-  display-manager.greetd
   dns.cloudflare
   facter
   keyboard.colemak-dh
   keyboard.caps2esc
-  nix-caches
   preservation
   # Enable after confirming /persist is mounted and populated:
   # (preservation.btrfs-rollback { device = "/dev/mapper/cryptroot"; })
