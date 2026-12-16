@@ -1,7 +1,6 @@
 {
   den,
   inputs,
-  lib,
   ...
 }:
 {
@@ -20,13 +19,13 @@
   };
 
   den = {
-    hosts.x86_64-linux.lg-gram.users.phuclee = {
-      fullName = "phucisstupid";
-      email = "125681538+phucisstupid@users.noreply.github.com";
-    };
+    hosts.x86_64-linux.lg-gram.users.phuclee = { };
 
     aspects.lg-gram = {
-      phuclee.includes = [ den.batteries.primary-user ];
+      phuclee = {
+        includes = [ den.batteries.primary-user ];
+        homeManager.home.stateVersion = "26.11";
+      };
       includes = with den.aspects; [
         display-manager.greetd
         dns.cloudflare
@@ -39,13 +38,15 @@
       nixos =
         { pkgs, ... }:
         {
+          system.stateVersion = "26.11";
+
           boot = {
             loader.limine = {
               enable = true;
               enableNg = true;
               maxGenerations = 10;
             };
-            tmp.cleanOnBoot = lib.mkDefault true;
+            tmp.cleanOnBoot = true;
           };
 
           environment.sessionVariables.NIXOS_OZONE_WL = "1";

@@ -9,9 +9,9 @@
           {
             assertion = config.hardware.facter.reportPath != null;
             message = ''
-              Missing NixOS Facter report at ${toString reportPath}.
-              Generate and stage it with `./dotfiles facter -H ${config.networking.hostName}`,
-              or set `hardware.facter.reportPath` in a local hardware flake (see docs/lg-gram.md).
+              Missing NixOS Facter report (`hardware.facter.reportPath` is unset and ${toString reportPath} does not exist).
+              Generate it in your local hardware flake with `./dotfiles facter -H ${config.networking.hostName}`
+              and set `hardware.facter.reportPath` there (see docs/lg-gram.md).
             '';
           }
         ];

@@ -1,24 +1,20 @@
 {
   homebrew = {
     enable = true;
-    greedyCasks = true;
 
-    onActivation = {
-      autoUpdate = true;
-      upgrade = true;
-      cleanup = "uninstall";
-      extraEnv = {
-        HOMEBREW_AUTO_UPDATE_SECS = "0";
-        HOMEBREW_NO_ANALYTICS = "1";
-        HOMEBREW_NO_ENV_HINTS = "1";
-      };
+    # Keep activation idempotent (defaults: autoUpdate = false, upgrade = false,
+    # cleanup = "none"); run `brew upgrade` explicitly when updating casks.
+    onActivation.extraEnv = {
+      HOMEBREW_NO_ANALYTICS = "1";
+      HOMEBREW_NO_ENV_HINTS = "1";
     };
 
     taps = [
       {
+        # Avoid whole-tap trust on a third-party repo; the fully-qualified cask
+        # entry below scopes Homebrew 6+ tap trust to antigravity-tools alone.
         name = "lbjlaq/antigravity-manager";
         clone_target = "https://github.com/lbjlaq/Antigravity-Manager";
-        trusted = true;
       }
       {
         name = "phucisstupid/tap";

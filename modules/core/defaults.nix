@@ -18,24 +18,16 @@
 
   den = {
     default = {
-      nixos = {
-        system.stateVersion = "26.11";
-        nix.settings.experimental-features = [
-          "nix-command"
-          "flakes"
-        ];
-      };
-      darwin.system.stateVersion = 7;
-      homeManager = {
-        home.stateVersion = "26.11";
-        xdg.enable = true;
-      };
+      nixos.nix.settings.experimental-features = [
+        "nix-command"
+        "flakes"
+      ];
+      homeManager.xdg.enable = true;
 
       os.home-manager = {
         useUserPackages = true;
         useGlobalPkgs = true;
         backupFileExtension = "backup";
-        overwriteBackup = true;
       };
 
       includes = with den.batteries; [
@@ -46,7 +38,25 @@
 
     migrations.user-host-content.acknowledged = true;
 
-    schema.host.includes = [ den.batteries.user-aspects ];
-    schema.user.classes = lib.mkDefault [ "homeManager" ];
+    schema = {
+      host.includes = [ den.batteries.user-aspects ];
+      user = {
+        classes = lib.mkDefault [ "homeManager" ];
+        imports = [
+          {
+            options = {
+              fullName = lib.mkOption {
+                type = lib.types.str;
+                description = "Display and VCS commit name for the user.";
+              };
+              email = lib.mkOption {
+                type = lib.types.str;
+                description = "VCS commit email address for the user.";
+              };
+            };
+          }
+        ];
+      };
+    };
   };
 }
