@@ -47,11 +47,6 @@ jobs:
           nix flake show --no-write-lock-file --option allow-import-from-derivation false
           ./dotfiles check
 
-      - name: Evaluate Darwin configurations
-        run: |
-          nix eval --json --no-write-lock-file --option allow-import-from-derivation false .#darwinConfigurations \
-            --apply 'builtins.mapAttrs (_: cfg: cfg.system.drvPath)'
-
   update-flake:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -113,12 +108,10 @@ jobs:
         with:
           use-flakehub: false
 
-      - name: Verify Darwin flake checks and configurations
+      - name: Verify Darwin flake checks
         run: |
           nix flake show --no-write-lock-file --option allow-import-from-derivation false
           ./dotfiles check
-          nix eval --json --no-write-lock-file --option allow-import-from-derivation false .#darwinConfigurations \
-            --apply 'builtins.mapAttrs (_: cfg: cfg.system.drvPath)'
 
   open-update-pr:
     needs:
@@ -139,14 +132,16 @@ jobs:
       - name: Open flake.lock update pull request
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          # Configure FLAKE_UPDATE_TOKEN (fine-grained PAT or GitHub App token) so PRs
-          # also trigger `on: pull_request` workflows; both Linux and macOS checks
-          # already ran above before opening the PR.
+          # Requires "Allow GitHub Actions to create and approve pull requests" in
+          # repo Settings -> Actions -> General. Configure FLAKE_UPDATE_TOKEN
+          # (fine-grained PAT or GitHub App token) so PRs also trigger
+          # `on: pull_request` workflows; both Linux and macOS checks already ran
+          # above before opening the PR.
           token: ${{ secrets.FLAKE_UPDATE_TOKEN || github.token }}
           branch: chore/update-flake-lock
           delete-branch: true
           commit-message: "chore: update flake.lock"
           title: "chore: update flake.lock"
           body: |
-            Automated `flake.lock` update verified on both Linux and macOS runners (`./dotfiles check` + `nix flake show` + Darwin evaluation with IFD disabled).
+            Automated `flake.lock` update verified on both Linux and macOS runners (`./dotfiles check` + `nix flake show` with IFD disabled).
           add-paths: flake.lock

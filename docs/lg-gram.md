@@ -136,7 +136,7 @@ sudo resolvectl domain wlan0 '~.'
 sudo resolvectl revert wlan0
 ```
 
-- **Declarative host opt-out** (for networks requiring VPN/corporate split DNS or opportunistic DoT): switch `dns.cloudflare` to `dns.cloudflare.opportunistic` (or `dns.google.opportunistic`) in `modules/hosts/lg-gram/host.nix`, or override `networking.networkmanager.dns` / `services.resolved.settings.Resolve` directly without fighting `lib.mkForce`.
+- **Declarative host opt-out** (for networks requiring VPN/corporate split DNS or opportunistic DoT): switch `dns.cloudflare` to `dns.cloudflare.opportunistic` (or `dns.google.opportunistic`) in `modules/hosts/lg-gram/host.nix` to opt out cleanly without override priority boilerplate. If you keep strict `dns.cloudflare` and want to override `networking.networkmanager.dns` directly on a host, use `lib.mkOverride 80` (or `lib.mkForce`) because strict DNS sets priority 90 to beat nixpkgs `resolved.nix`'s priority-100 default (`services.resolved.settings.Resolve.*` and `systemd-resolved` use `lib.mkDefault` and can be overridden directly).
 
 ## Fingerprint authentication
 

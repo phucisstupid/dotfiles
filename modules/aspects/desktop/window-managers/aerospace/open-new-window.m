@@ -140,21 +140,14 @@ int main(int argc, const char *argv[]) {
       [workspace openApplicationAtURL:url configuration:config completionHandler:finish];
     }
 
-    const CFTimeInterval timeoutSeconds = 10.0;
-    CFRunLoopTimerRef timer = CFRunLoopTimerCreateWithHandler(
-        kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + timeoutSeconds, 0, 0, 0,
-        ^(CFRunLoopTimerRef t) {
-          (void)t;
-          CFRunLoopStop(mainLoop);
-        });
-    CFRunLoopAddTimer(mainLoop, timer, kCFRunLoopDefaultMode);
+    const CFAbsoluteTime deadline = CFAbsoluteTimeGetCurrent() + 10.0;
     while (!done) {
-      CFRunLoopRunResult runResult =
-          CFRunLoopRunInMode(kCFRunLoopDefaultMode, timeoutSeconds, false);
-      if (runResult == kCFRunLoopRunTimedOut || runResult == kCFRunLoopRunStopped) break;
+      const CFTimeInterval remaining = deadline - CFAbsoluteTimeGetCurrent();
+      if (remaining <= 0) break;
+      if (CFRunLoopRunInMode(kCFRunLoopDefaultMode, remaining, true) == kCFRunLoopRunTimedOut) {
+        break;
+      }
     }
-    CFRunLoopTimerInvalidate(timer);
-    CFRelease(timer);
     return done ? status : fail(@"Timed out waiting for application launch");
   }
 }
