@@ -51,3 +51,62 @@ nix --extra-experimental-features 'nix-command flakes' flake update dotfiles --f
 ```
 
 Rerun the same local build and switch commands. Both hardware files stay in the local flake directory.
+
+## Fresh install with Disko
+
+For a clean install, `modules/hosts/lg-gram/_disko.nix` defines a GPT disk layout for Limine with a 1 GiB EFI system partition mounted at `/boot` and a LUKS2-encrypted Btrfs container (`cryptroot`) containing `@` (`/`), `@home` (`/home`), `@nix` (`/nix`), and `@log` (`/var/log`) subvolumes with `compress=zstd,noatime`.
+
+From a NixOS live ISO, confirm the target block device with `lsblk` (default is `/dev/nvme0n1`) and partition, format, and mount the disk (this erases the target disk). Pass `--argstr device` if your target disk is not `/dev/nvme0n1`:
+
+```sh
+sudo nix --extra-experimental-features 'nix-command flakes' run github:nix-community/disko -- \
+  --mode destroy,format,mount ./modules/hosts/lg-gram/_disko.nix \
+  --argstr device /dev/disk/by-id/...
+```
+
+Generate only the hardware report in `/mnt/etc/nixos` (Disko supplies the filesystem declarations, and keeping the install flake out of `/mnt/home/phuclee/.config` avoids leaving a root-owned `.config` directory on first boot):
+
+```sh
+local_flake="/mnt/etc/nixos"
+sudo mkdir -p "$local_flake"
+sudo nix --extra-experimental-features 'nix-command flakes' run nixpkgs#nixos-facter -- -o "$local_flake/facter.json"
+```
+
+Create `$local_flake/flake.nix` importing `dotfiles.nixosModules.lg-gram-disko` instead of `hardware-configuration.nix` (set `disko.devices.disk.main.device` to the same `/dev/disk/by-id/...` path if you overrode `device` above):
+
+```nix
+{
+  # Use github:phucisstupid/dotfiles or your live-ISO checkout path during
+  # install, then point this at your post-install checkout (for example
+  # git+file:///home/phuclee/dotfiles) after first boot.
+  inputs.dotfiles.url = "github:phucisstupid/dotfiles";
+
+  outputs = { dotfiles, ... }: {
+    nixosConfigurations.lg-gram = dotfiles.nixosConfigurations.lg-gram.extendModules {
+      modules = [
+        dotfiles.nixosModules.lg-gram-disko
+        {
+          # disko.devices.disk.main.device = "/dev/disk/by-id/...";
+          hardware.facter.reportPath = ./facter.json;
+        }
+      ];
+    };
+  };
+}
+```
+
+Then install NixOS to `/mnt`:
+
+```sh
+sudo nixos-install --flake "path:$local_flake#lg-gram"
+```
+
+After booting into the installed system, clone this repository to a permanent location (such as `~/dotfiles`) and point `inputs.dotfiles.url` in `/etc/nixos/flake.nix` at that checkout (or copy `/etc/nixos/{flake.nix,flake.lock,facter.json}` into `$HOME/.config/lg-gram-nixos` as `phuclee` to match the Updates workflow above).
+
+## Fingerprint authentication
+
+`services.fprintd` is enabled on `lg-gram` with `enablePam = false` so PAM fingerprint prompts are opt-in per service rather than global. `sudo` and `polkit-1` opt in via `security.pam.services.{sudo,polkit-1}.fprintAuth = true` with password fallback when no fingerprints are enrolled or verification times out, while `hyprlock` stays off so `pam_fprintd` does not block password unlock (use Hyprlock's native `auth.fingerprint.enabled` setting if you want fingerprint unlock there). After booting into the system, enroll a finger with:
+
+```sh
+fprintd-enroll
+```
