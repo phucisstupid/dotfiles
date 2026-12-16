@@ -14,9 +14,6 @@
           "--layout=reverse"
           "--border=rounded"
           "--info=inline-right"
-          "--marker='*'"
-          "--pointer='▶'"
-          "--prompt='❯ '"
         ];
         fileWidget = {
           command = lib.mkIf config.programs.fd.enable fdFiles;
