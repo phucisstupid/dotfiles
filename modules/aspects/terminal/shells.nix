@@ -15,11 +15,7 @@ in
 {
   den.aspects.shell = {
     default = {
-      fish = asDefault "fish" // {
-        # Translate system environment at build time instead of spawning bash via foreign-env.
-        darwin.programs.fish.useBabelfish = true;
-        nixos.programs.fish.useBabelfish = true;
-      };
+      fish = asDefault "fish";
       zsh = asDefault "zsh";
 
       nushell.includes = [
@@ -110,34 +106,7 @@ in
         interactiveShellInit = ''
           set fish_greeting
           fish_vi_key_bindings
-          set -g fish_vi_force_cursor 1
-          set -g fish_cursor_default block
-          set -g fish_cursor_insert line
-          set -g fish_cursor_replace_one underscore
-          set -g fish_cursor_visual block
         '';
-        shellAbbrs = {
-          g = "git";
-          gs = "git status -sb";
-          gd = "git diff";
-          ga = "git add";
-          gc = "git commit";
-          gp = "git push";
-          gl = "git log --oneline -n 20";
-          "!!" = {
-            position = "anywhere";
-            function = "last_history_item";
-          };
-        };
-        functions = {
-          last_history_item = "echo $history[1]";
-          mkcd = {
-            description = "Create a directory and switch into it";
-            body = ''
-              mkdir -p -- $argv[1]; and cd -- $argv[1]
-            '';
-          };
-        };
       };
     };
 
