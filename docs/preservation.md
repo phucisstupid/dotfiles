@@ -139,7 +139,7 @@ In `modules/hosts/lg-gram/host.nix`:
 ```nix
 includes = with den.aspects; [
   dns.cloudflare
-  (facter ./facter.json)
+  facter
   keyboard.colemak-dh
   keyboard.caps2esc
   preservation

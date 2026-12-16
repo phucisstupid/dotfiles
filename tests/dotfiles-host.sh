@@ -8,8 +8,12 @@ dotfiles="$test_dir/dotfiles"
 stub_dir="$test_dir/stubs"
 test_home="$test_dir/home"
 launcher="$test_home/.local/bin/dotfiles"
-report="$test_dir/modules/hosts/selected-host/facter.json"
-mkdir -p "$stub_dir" "$(dirname "$report")"
+local_flake="$test_home/.config/selected-host-nixos"
+report="$local_flake/facter.json"
+mkdir -p \
+	"$stub_dir" \
+	"$test_dir/modules/hosts/local-host" \
+	"$test_dir/modules/hosts/selected-host"
 cp "$(dirname "$0")/../dotfiles" "$dotfiles"
 
 for flag in help -h --help; do
@@ -19,159 +23,228 @@ done
 cat >"$stub_dir/stub" <<'EOF'
 #!/bin/sh
 case "${0##*/}" in
-uname)
-  case "${1:-}" in
-  -m) printf '%s\n' "${DOTFILES_TEST_ARCH:-x86_64}" ;;
-  *) printf '%s\n' "${DOTFILES_TEST_PLATFORM:-Darwin}" ;;
-  esac
-  ;;
+uname) printf '%s\n' "${DOTFILES_TEST_PLATFORM:-Darwin}" ;;
 hostname) printf '%s\n' local-host ;;
 sudo)
+  if [ "${1:-}" = installer ]; then
+    printf '%s %s\n' "${0##*/}" "$*"
+    exit 0
+  fi
   [ "$*" = "${DOTFILES_TEST_FACTER_COMMAND:-nixos-facter}" ] || exit 1
   default_report='{}'
   printf '%s\n' "${DOTFILES_TEST_REPORT:-$default_report}"
   exit "${DOTFILES_TEST_FACTER_STATUS:-0}"
   ;;
-git | nh | nix | sh)
+pkgutil)
+  [ "$1" = --check-signature ] && [ -s "$2" ] || exit 1
+  case "${DOTFILES_TEST_SIGNATURE:-valid}" in
+  error) exit 1 ;;
+  unsigned) ;;
+  *) printf '%s\n' '   Notarization: trusted by the Apple notary service' ;;
+  esac
+  if [ "${DOTFILES_TEST_SIGNATURE:-valid}" != wrong-signer ]; then
+    printf '%s\n' '    1. Developer ID Installer: Determinate Systems, Inc. (X3JQ4VPJZ6)'
+  fi
+  ;;
+git)
+  [ "$PWD" = "$DOTFILES_TEST_REPO" ] || exit 1
+  case "${1:-}" in
+  branch) printf '%s\n' "${DOTFILES_TEST_BRANCH-main}" ;;
+  status) printf '%s\n' "${DOTFILES_TEST_GIT_STATUS:-}" ;;
+  *) printf '%s %s\n' "${0##*/}" "$*" ;;
+  esac
+  ;;
+curl)
+  printf '%s %s\n' "${0##*/}" "$*"
+  while [ "$1" != -o ]; do shift; done
+  printf '%s\n' 'fake-pkg' >"$2"
+  ;;
+nh | nix)
   [ "$PWD" = "$DOTFILES_TEST_REPO" ] || exit 1
   printf '%s %s\n' "${0##*/}" "$*"
   ;;
 esac
 EOF
 chmod +x "$stub_dir/stub"
-for command in uname hostname sudo nixos-facter git nh nix sh; do
+for command in uname hostname sudo nixos-facter git nh nix curl pkgutil; do
 	ln -s stub "$stub_dir/$command"
 done
-for command in cat dirname grep ln mkdir mktemp mv readlink rm; do
+for command in cat chmod dirname grep ln mkdir mktemp mv readlink rm; do
 	ln -s "$(command -v "$command")" "$stub_dir/$command"
 done
 export PATH="$stub_dir"
-export DOTFILES_TEST_REPO="$test_dir"
+export DOTFILES_TEST_REPO="$test_dir" HOME="$test_home"
+unset DOTFILES_LOCAL_FLAKE XDG_CONFIG_HOME
 
-run_dotfiles() {
-	HOME="$test_home" "$dotfiles" "$@"
+# A rejected request must report the error before running Git, sudo, or nh.
+expect_error() {
+	expected=$1
+	shift
+	if stdout=$("$dotfiles" "$@" 2>"$test_dir/stderr") ||
+		[ -n "$stdout" ] || ! grep -qF -- "$expected" "$test_dir/stderr"; then
+		printf '%s\n' "Expected '$*' to fail with '$expected', got '$stdout'." >&2
+		cat "$test_dir/stderr" >&2
+		exit 1
+	fi
 }
 
-# build does not install the launcher symlink.
-[ "$(DOTFILES_TEST_PLATFORM=Darwin run_dotfiles build)" = 'nh darwin build . -H local-host' ]
+# Darwin build does not install the launcher symlink.
+[ "$("$dotfiles" build)" = 'nh darwin build . -H local-host' ]
 [ ! -e "$launcher" ]
-[ "$(DOTFILES_TEST_PLATFORM=Darwin run_dotfiles build --host=selected-host -- --dry)" = 'nh darwin build . -H selected-host --dry' ]
+[ "$("$dotfiles" build --host=selected-host -- --dry)" = 'nh darwin build . -H selected-host --dry' ]
 
-[ "$(DOTFILES_TEST_PLATFORM=Darwin run_dotfiles switch)" = 'nh darwin switch . -H local-host' ]
+[ "$("$dotfiles" switch)" = 'nh darwin switch . -H local-host' ]
 [ "$(readlink "$launcher")" = "$dotfiles" ]
-[ "$(DOTFILES_TEST_PLATFORM=Darwin run_dotfiles switch --host=selected-host -- --dry)" = 'nh darwin switch . -H selected-host --dry' ]
+[ "$("$dotfiles" switch --host=selected-host -- --dry)" = 'nh darwin switch . -H selected-host --dry' ]
 
-# The installed command resolves the checkout even when called from elsewhere.
+# The installed command resolves the checkout even when called from elsewhere and uses --inputs-from . for nh.
 rm "$stub_dir/nh"
 output=$(
 	cd "$test_home"
-	HOME="$test_home" PATH="$test_home/.local/bin:$PATH" DOTFILES_TEST_PLATFORM=Darwin \
+	PATH="$test_home/.local/bin:$PATH" \
 		dotfiles switch -H selected-host
 )
-[ "$output" = 'nix run nixpkgs#nh -- darwin switch . -H selected-host' ]
+[ "$output" = 'nix run --inputs-from . nixpkgs#nh -- darwin switch . -H selected-host' ]
+[ "$("$dotfiles" gc --dry)" = 'nix run --inputs-from . nixpkgs#nh -- clean all --keep 5 --keep-since 7d --keep-one --dry' ]
 ln -s stub "$stub_dir/nh"
 
-ln -sfn "$test_dir/stale-dotfiles" "$launcher"
-[ "$(DOTFILES_TEST_PLATFORM=Linux run_dotfiles update --host selected-host)" = 'git checkout main
-git pull --ff-only
-git add modules/hosts/selected-host/facter.json
-nh os switch . -H selected-host' ]
-[ "$(readlink "$launcher")" = "$dotfiles" ]
+# Darwin update requires clean main and switches directly.
+[ "$("$dotfiles" update -H selected-host)" = 'git pull --ff-only
+nh darwin switch . -H selected-host' ]
+
+# All three operations require a separate local hardware flake.
+for action in build switch update; do
+	DOTFILES_TEST_PLATFORM=Linux expect_error "Missing local hardware flake at $local_flake/flake.nix" "$action" -H selected-host
+done
+
+# Create the default local hardware flake and verify Linux build, update, and facter without git add.
+mkdir -p "$local_flake"
+printf '%s\n' '{ }' >"$local_flake/flake.nix"
+
+[ "$(DOTFILES_TEST_PLATFORM=Linux "$dotfiles" build --host=selected-host)" = "nh os build path:$local_flake -H selected-host --override-input dotfiles ." ]
 [ "$(cat "$report")" = '{}' ]
+[ ! -e "$test_dir/modules/hosts/selected-host/facter.json" ]
 
-[ "$(DOTFILES_TEST_PLATFORM=Linux run_dotfiles build --host=selected-host)" = 'git add modules/hosts/selected-host/facter.json
-nh os build . -H selected-host' ]
+# Existing facter.json is reused during build/switch without re-scanning.
+[ "$(DOTFILES_TEST_PLATFORM=Linux DOTFILES_TEST_FACTER_STATUS=1 "$dotfiles" build --host=selected-host -- --dry)" = "nh os build path:$local_flake -H selected-host --override-input dotfiles . --dry" ]
 
+# Linux update pulls main, refreshes the local flake dotfiles input, switches, and updates stale launcher symlink.
+ln -sfn "$test_dir/stale-dotfiles" "$launcher"
+[ "$(DOTFILES_TEST_PLATFORM=Linux "$dotfiles" update --host selected-host)" = "git pull --ff-only
+nix flake update dotfiles --flake path:$local_flake
+nh os switch path:$local_flake -H selected-host --override-input dotfiles ." ]
+[ "$(readlink "$launcher")" = "$dotfiles" ]
+
+# Both overrides work, including a path relative to the caller.
+xdg_flake="$test_dir/xdg/selected-host-nixos"
+mkdir -p "$xdg_flake"
+printf '%s\n' '{ }' >"$xdg_flake/flake.nix"
+[ "$(XDG_CONFIG_HOME="$test_dir/xdg" DOTFILES_TEST_PLATFORM=Linux "$dotfiles" build -H selected-host)" = "nh os build path:$xdg_flake -H selected-host --override-input dotfiles ." ]
+output=$(
+	cd "$test_dir/xdg"
+	DOTFILES_LOCAL_FLAKE="selected-host-nixos/" DOTFILES_TEST_PLATFORM=Linux "$dotfiles" build -H selected-host
+)
+[ "$output" = "nh os build path:$xdg_flake -H selected-host --override-input dotfiles ." ]
+
+# Linux facter writes atomically into the local flake using --inputs-from . and never runs git add.
 rm "$stub_dir/nixos-facter"
-export DOTFILES_TEST_FACTER_COMMAND='nix --extra-experimental-features nix-command flakes run nixpkgs#nixos-facter'
-[ "$(DOTFILES_TEST_PLATFORM=Linux DOTFILES_TEST_REPORT='{"new":true}' run_dotfiles facter --host selected-host)" = 'git add modules/hosts/selected-host/facter.json' ]
+export DOTFILES_TEST_FACTER_COMMAND='nix --extra-experimental-features nix-command flakes run --inputs-from . nixpkgs#nixos-facter'
+output=$(DOTFILES_TEST_PLATFORM=Linux DOTFILES_TEST_REPORT='{"new":true}' "$dotfiles" facter --host selected-host)
+[ -z "$output" ]
 [ "$(cat "$report")" = '{"new":true}' ]
+[ ! -e "$test_dir/modules/hosts/selected-host/facter.json" ]
 
-if output=$(DOTFILES_TEST_PLATFORM=Linux DOTFILES_TEST_REPORT='partial' DOTFILES_TEST_FACTER_STATUS=1 run_dotfiles facter --host selected-host) || [ -n "$output" ]; then
-	printf '%s\n' 'A failed scan must fail before staging the report.' >&2
+if output=$(DOTFILES_TEST_PLATFORM=Linux DOTFILES_TEST_REPORT='partial' DOTFILES_TEST_FACTER_STATUS=1 "$dotfiles" facter --host selected-host) || [ -n "$output" ]; then
+	printf '%s\n' 'A failed scan must fail without modifying the existing report.' >&2
 	exit 1
 fi
 [ "$(cat "$report")" = '{"new":true}' ]
 set -- "$report".*
 [ ! -e "$1" ]
 
+# A readable report is sufficient for building in a read-only directory.
+chmod 0555 "$xdg_flake"
+[ "$(DOTFILES_LOCAL_FLAKE="$xdg_flake" DOTFILES_TEST_PLATFORM=Linux "$dotfiles" build -H selected-host)" = "nh os build path:$xdg_flake -H selected-host --override-input dotfiles ." ]
+for action in facter update; do
+	DOTFILES_LOCAL_FLAKE="$xdg_flake" DOTFILES_TEST_PLATFORM=Linux expect_error "not writable" "$action" -H selected-host
+done
+chmod 0755 "$xdg_flake"
+
+expect_error "facter is only supported on Linux" facter
+DOTFILES_TEST_PLATFORM=Linux expect_error "install-nix is only supported on macOS" install-nix
+
+# install-nix on Darwin reports already installed when nix is present, or downloads and verifies the signed Determinate .pkg.
+[ "$("$dotfiles" install-nix)" = "Nix is already installed." ]
+
+rm "$stub_dir/nix"
+install_tmp="$test_dir/install-tmp"
+mkdir -p "$install_tmp"
+output=$(TMPDIR="$install_tmp/" "$dotfiles" install-nix)
+printf '%s\n' "$output" | grep -qF "Installing Determinate Nix (required by MacBook-Air nix.enable = false)..."
+printf '%s\n' "$output" | grep -qF "curl --proto =https --tlsv1.2 -sSfL https://install.determinate.systems/determinate-pkg/stable/Universal -o $install_tmp/determinate-nix."
+printf '%s\n' "$output" | grep -qE "^sudo installer -pkg $install_tmp/determinate-nix\\.[^/]+/Determinate\\.pkg -target /\$"
+set -- "$install_tmp"/determinate-nix.*
+[ ! -e "$1" ]
+
+# Each signature check must independently prevent installation.
+for signature in wrong-signer unsigned error; do
+	if output=$(TMPDIR="$install_tmp" DOTFILES_TEST_SIGNATURE="$signature" "$dotfiles" install-nix 2>&1) ||
+		printf '%s\n' "$output" | grep -qF 'sudo installer'; then
+		printf '%s\n' "Installer accepted $signature package." >&2
+		exit 1
+	fi
+	set -- "$install_tmp"/determinate-nix.*
+	[ ! -e "$1" ]
+done
+ln -s stub "$stub_dir/nix"
+
+DOTFILES_TEST_BRANCH=feature expect_error "Refusing to update from 'feature'" update
+DOTFILES_TEST_BRANCH="" expect_error "Refusing to update from 'detached HEAD'" update
+DOTFILES_TEST_GIT_STATUS=" M dotfiles" expect_error "Working tree is not clean" update
+
 for flag in -H --host; do
-	if output=$(run_dotfiles update "$flag" 2>&1) || [ "$output" != "$flag requires a hostname." ]; then
-		printf '%s\n' 'update with a missing host must fail before running Git or nh.' >&2
-		exit 1
-	fi
+	expect_error "$flag requires a hostname." update "$flag"
 done
-
 for bad in --host= --host=-bad; do
-	if output=$(run_dotfiles build "$bad" 2>&1) || [ "$output" != "--host requires a hostname." ]; then
-		printf '%s\n' 'build with an invalid --host= value must fail before running nh.' >&2
-		exit 1
-	fi
+	expect_error "--host requires a hostname." build "$bad"
 done
 
-if run_dotfiles facter -H selected-host -- --extra >/dev/null 2>&1; then
-	printf '%s\n' 'facter must reject extra arguments.' >&2
-	exit 1
-fi
-
-for action in build facter switch; do
-	for host in missing-host ../hosts/selected-host; do
-		if output=$(DOTFILES_TEST_PLATFORM=Linux run_dotfiles "$action" --host "$host" 2>&1) ||
-			[ "$output" != "Unknown host '$host'." ]; then
-			printf '%s\n' "$action with an unknown host must fail before running sudo, Git, or nh." >&2
-			exit 1
-		fi
+for platform in Darwin Linux; do
+	for action in build switch update facter; do
+		for host in missing-host ../hosts/selected-host; do
+			DOTFILES_TEST_PLATFORM="$platform" expect_error "Unknown host '$host'." "$action" --host "$host"
+		done
 	done
 done
 
-# check, fmt, gc, and write-flake subcommands.
-[ "$(DOTFILES_TEST_PLATFORM=Darwin DOTFILES_TEST_ARCH=arm64 run_dotfiles check)" = 'sh -n ./dotfiles
-sh tests/dotfiles-host.sh
-nix build --no-link --no-write-lock-file .#checks.aarch64-darwin.treefmt .#checks.aarch64-darwin.check-flake-file
-nix eval --no-write-lock-file .#darwinConfigurations.MacBook-Air.system.drvPath' ]
+# Let Nix select the current system and build the complete check set.
+[ "$("$dotfiles" check)" = 'nix build --no-link --no-write-lock-file --option allow-import-from-derivation false .#dotfiles-checks' ]
 
-[ "$(DOTFILES_TEST_PLATFORM=Darwin DOTFILES_TEST_ARCH=x86_64 run_dotfiles check)" = 'sh -n ./dotfiles
-sh tests/dotfiles-host.sh
-nix build --no-link --no-write-lock-file .#checks.x86_64-darwin.treefmt .#checks.x86_64-darwin.check-flake-file
-nix eval --no-write-lock-file .#darwinConfigurations.MacBook-Air.system.drvPath' ]
+[ "$("$dotfiles" fmt)" = 'nix fmt --no-write-lock-file' ]
+[ "$("$dotfiles" fmt -- --fail-on-change)" = 'nix fmt --no-write-lock-file -- --fail-on-change' ]
+[ "$("$dotfiles" fmt --fail-on-change)" = 'nix fmt --no-write-lock-file -- --fail-on-change' ]
 
-[ "$(DOTFILES_TEST_PLATFORM=Linux DOTFILES_TEST_ARCH=x86_64 run_dotfiles check)" = 'sh -n ./dotfiles
-sh tests/dotfiles-host.sh
-nix build --no-link --no-write-lock-file .#checks.x86_64-linux.treefmt .#checks.x86_64-linux.check-flake-file' ]
+[ "$("$dotfiles" gc)" = 'nh clean all --keep 5 --keep-since 7d --keep-one' ]
+[ "$("$dotfiles" gc --dry)" = 'nh clean all --keep 5 --keep-since 7d --keep-one --dry' ]
+[ "$("$dotfiles" gc -- --dry)" = 'nh clean all --keep 5 --keep-since 7d --keep-one --dry' ]
+[ "$("$dotfiles" gc --keep 3)" = 'nh clean all --keep 5 --keep-since 7d --keep-one --keep 3' ]
 
-[ "$(DOTFILES_TEST_PLATFORM=Linux DOTFILES_TEST_ARCH=aarch64 run_dotfiles check)" = 'sh -n ./dotfiles
-sh tests/dotfiles-host.sh
-nix build --no-link --no-write-lock-file .#checks.aarch64-linux.treefmt .#checks.aarch64-linux.check-flake-file' ]
-
-[ "$(run_dotfiles fmt)" = 'nix fmt --no-write-lock-file' ]
-[ "$(run_dotfiles fmt -- --fail-on-change)" = 'nix fmt --no-write-lock-file -- --fail-on-change' ]
-[ "$(run_dotfiles fmt --fail-on-change)" = 'nix fmt --no-write-lock-file -- --fail-on-change' ]
-
-[ "$(run_dotfiles gc)" = 'nh clean all --keep 5 --keep-since 7d --keep-one' ]
-[ "$(run_dotfiles gc --dry)" = 'nh clean all --keep 5 --keep-since 7d --keep-one --dry' ]
-[ "$(run_dotfiles gc -- --dry)" = 'nh clean all --keep 5 --keep-since 7d --keep-one --dry' ]
-[ "$(run_dotfiles gc --keep 3)" = 'nh clean all --keep 5 --keep-since 7d --keep-one --keep 3' ]
-
-[ "$(run_dotfiles write-flake)" = 'nix run .#write-flake' ]
-if run_dotfiles write-flake --extra >/dev/null 2>&1; then
-	printf '%s\n' 'write-flake must reject extra arguments.' >&2
-	exit 1
-fi
-if run_dotfiles check --extra >/dev/null 2>&1; then
-	printf '%s\n' 'check must reject extra arguments.' >&2
-	exit 1
-fi
+[ "$("$dotfiles" write-flake)" = 'nix run .#write-flake' ]
+for action in write-flake check install-nix; do
+	expect_error "Usage:" "$action" --extra
+done
+expect_error "Usage:" facter -H selected-host -- --extra
 
 rm "$launcher"
 printf '%s\n' 'existing launcher' >"$launcher"
-output=$(run_dotfiles switch 2>"$test_dir/stderr")
+output=$("$dotfiles" switch 2>"$test_dir/stderr")
 [ "$output" = 'nh darwin switch . -H local-host' ]
 [ "$(cat "$launcher")" = 'existing launcher' ]
 grep -qF "Skipping launcher symlink because $launcher already exists." "$test_dir/stderr"
 
 rm "$launcher"
 mkdir "$launcher"
-output=$(run_dotfiles switch 2>"$test_dir/stderr")
+output=$("$dotfiles" switch 2>"$test_dir/stderr")
 [ "$output" = 'nh darwin switch . -H local-host' ]
 [ -d "$launcher" ]
 [ ! -L "$launcher" ]

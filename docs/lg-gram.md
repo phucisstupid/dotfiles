@@ -2,19 +2,20 @@
 
 Run these commands on the laptop from a running NixOS installation. NixOS Facter detects hardware and drivers. NixOS also needs the mount declarations for `/` and the boot partition from the laptop's hardware configuration.
 
-From the dotfiles checkout, generate both files in a separate local directory:
+Keep both files outside the repository in a local flake. Set `DOTFILES_LOCAL_FLAKE` to use a custom directory.
+
+From the dotfiles checkout, generate the report and hardware configuration.
 
 ```sh
 dotfiles_checkout=$(pwd -P)
-local_flake="$HOME/.config/lg-gram-nixos"
-mkdir -p "$local_flake"
-sudo nix --extra-experimental-features 'nix-command flakes' run nixpkgs#nixos-facter -- -o "$local_flake/facter.json"
+local_flake="${DOTFILES_LOCAL_FLAKE:-${XDG_CONFIG_HOME:-$HOME/.config}/lg-gram-nixos}"
+./dotfiles facter -H lg-gram
 sudo nixos-generate-config --show-hardware-config > "$local_flake/hardware-configuration.nix"
 ```
 
 Check that `hardware-configuration.nix` describes the laptop's intended mounts. If your installation keeps its mount settings in another module, copy the relevant declarations into the local hardware module.
 
-Create `flake.nix` in the local directory. Replace `/absolute/path/to/dotfiles` with the value of `dotfiles_checkout` above. Direct NixOS builds without a staged `facter.json` fail fast via an assertion while keeping `nix flake show` working; this local flake supplies both hardware files cleanly. If your EFI system partition is mounted somewhere other than `/boot`, uncomment `boot.loader.efi.efiSysMountPoint` and set it to the actual mount path so Limine installs to the right partition.
+Create `$local_flake/flake.nix` and replace `/absolute/path/to/dotfiles` with the value of `dotfiles_checkout`. If the EFI partition is mounted outside `/boot`, uncomment `boot.loader.efi.efiSysMountPoint` and set it to the actual mount path.
 
 ```nix
 {
@@ -34,23 +35,24 @@ Create `flake.nix` in the local directory. Replace `/absolute/path/to/dotfiles` 
 }
 ```
 
-Build the local configuration, then switch when the build succeeds. These commands run `nh` through Nix so they also work before `nh` is installed on the laptop:
+Build the configuration, then switch when the build succeeds. Both commands use this checkout for the `dotfiles` input. The launcher can run `nh` through Nix if needed.
 
 ```sh
-nix --extra-experimental-features 'nix-command flakes' run nixpkgs#nh -- os build "path:$local_flake" -H lg-gram
-nix --extra-experimental-features 'nix-command flakes' run nixpkgs#nh -- os switch "path:$local_flake" -H lg-gram
+./dotfiles build -H lg-gram
+./dotfiles switch -H lg-gram
 ```
 
 ## Updates
 
-For updates, pull the latest changes in the dotfiles checkout, then refresh the local flake's input:
+From a clean `main` checkout, run the update command.
 
 ```sh
-local_flake="$HOME/.config/lg-gram-nixos"
-nix --extra-experimental-features 'nix-command flakes' flake update dotfiles --flake "path:$local_flake"
+dotfiles update -H lg-gram
 ```
 
-Rerun the same local build and switch commands. Both hardware files stay in the local flake directory.
+The launcher fast-forwards `main`, refreshes the local flake’s `dotfiles` input, and switches to the new configuration.
+
+To refresh the hardware report after hardware or firmware changes, run `dotfiles facter -H lg-gram`.
 
 ## Fresh install with Disko
 
@@ -69,7 +71,7 @@ Generate only the hardware report in `/mnt/etc/nixos` (Disko supplies the filesy
 ```sh
 local_flake="/mnt/etc/nixos"
 sudo mkdir -p "$local_flake"
-sudo nix --extra-experimental-features 'nix-command flakes' run nixpkgs#nixos-facter -- -o "$local_flake/facter.json"
+sudo nix --extra-experimental-features 'nix-command flakes' run --inputs-from . nixpkgs#nixos-facter -- -o "$local_flake/facter.json"
 ```
 
 Create `$local_flake/flake.nix` importing `dotfiles.nixosModules.lg-gram-disko` instead of `hardware-configuration.nix` (set `disko.devices.disk.main.device` to the same `/dev/disk/by-id/...` path if you overrode `device` above):
@@ -101,7 +103,16 @@ Then install NixOS to `/mnt`:
 sudo nixos-install --flake "path:$local_flake#lg-gram"
 ```
 
-After booting into the installed system, clone this repository to a permanent location (such as `~/dotfiles`) and point `inputs.dotfiles.url` in `/etc/nixos/flake.nix` at that checkout (or copy `/etc/nixos/{flake.nix,flake.lock,facter.json}` into `$HOME/.config/lg-gram-nixos` as `phuclee` to match the Updates workflow above).
+After the first boot, clone this repository to a permanent location such as `~/dotfiles`. Copy the hardware flake to a directory you own so the launcher can update it.
+
+```sh
+local_flake="${DOTFILES_LOCAL_FLAKE:-${XDG_CONFIG_HOME:-$HOME/.config}/lg-gram-nixos}"
+mkdir -p "$local_flake"
+sudo install -m 600 -o "$(id -un)" -g "$(id -gn)" \
+  /etc/nixos/flake.nix /etc/nixos/facter.json "$local_flake/"
+```
+
+Set `inputs.dotfiles.url` in `$local_flake/flake.nix` to your checkout (for example `git+file:///home/phuclee/dotfiles`). Run `./dotfiles build -H lg-gram` in that checkout to verify the local setup.
 
 ## Fingerprint authentication
 

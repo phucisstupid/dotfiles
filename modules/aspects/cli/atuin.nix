@@ -1,3 +1,6 @@
+let
+  secretVar = "[A-Za-z0-9_]*(_KEY|_TOKEN|_SECRET|PASSWORD)";
+in
 {
   den.aspects.cli.atuin.homeManager = {
     programs.atuin = {
@@ -10,7 +13,8 @@
         update_check = false;
         history_filter = [
           "^secret"
-          "^export .*(_KEY|_TOKEN|_SECRET|PASSWORD)="
+          ''\b${secretVar}=''
+          ''^set\s+(-\S*\s+)*${secretVar}\s''
         ];
       };
     };

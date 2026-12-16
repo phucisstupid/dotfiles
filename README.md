@@ -16,8 +16,6 @@ Each host directory has a `host.nix` entry point. The [`MacBook-Air`](modules/ho
 
 ## Installation
 
-For the existing `lg-gram` host, follow the [local hardware setup](docs/lg-gram.md).
-
 Clone the repository.
 
 ```sh
@@ -25,22 +23,30 @@ git clone https://github.com/phucisstupid/dotfiles.git
 cd dotfiles
 ```
 
-On macOS, install Nix if needed.
+### macOS
+
+If needed, install Determinate Nix. The launcher verifies the package signature, Apple notarization, and Determinate Systems team ID before running the installer.
 
 ```sh
 ./dotfiles install-nix
 ```
 
-After installing Nix, open a new terminal and return to the checkout.
+For the existing `MacBook-Air` setup, open a new terminal, return to the checkout, and apply the configuration.
 
-On Linux, start from an existing NixOS installation.
+```sh
+./dotfiles switch
+```
 
-Create your user and host configurations.
+### Linux (NixOS)
 
-- Put your user configuration in `modules/users/<username>.nix` and set the user aspect name to match your account. See [`wow.nix`](modules/users/wow.nix) and [`phuclee.nix`](modules/users/phuclee.nix) for examples.
-- Copy the entire example directory to `modules/hosts/<hostname>/`, using [`MacBook-Air`](modules/hosts/MacBook-Air/) for macOS or [`lg-gram`](modules/hosts/lg-gram/) for Linux. Update the host and user names throughout the copied files. The macOS `host.nix` imports `./_homebrew.nix` and `./_system-defaults.nix`, so both files are required. Keep `(facter ./facter.json)` in the Linux host module.
+Follow the [lg-gram setup guide](docs/lg-gram.md) for an existing NixOS system or a fresh Disko installation. Keep the hardware report and mount declarations in a local flake outside this repository.
 
-Stage the new modules so the Git-backed flake can see them. If your configuration uses different names, set `user` and `host` to match.
+### Adding a new host
+
+- Put your user configuration in `modules/users/<username>.nix` and name the user aspect to match your account. See [`wow.nix`](modules/users/wow.nix) and [`phuclee.nix`](modules/users/phuclee.nix) for examples.
+- Copy the entire [`MacBook-Air`](modules/hosts/MacBook-Air/) or [`lg-gram`](modules/hosts/lg-gram/) directory to `modules/hosts/<hostname>/`. Update the host name, account, `fullName`, and `email`. Keep `_homebrew.nix` and `_system-defaults.nix` on macOS. On Linux, rename or remove `flake.nixosModules.lg-gram-disko` so the two hosts have distinct outputs.
+
+Stage the new modules so the Git-backed flake can see them. Keep `facter.json` out of Git.
 
 ```sh
 user=$(id -un)
@@ -48,13 +54,13 @@ host=$(hostname -s)
 git add "modules/users/$user.nix" "modules/hosts/$host/"
 ```
 
-On Linux, generate and stage the hardware report.
+On Linux, follow the [hardware setup guide](docs/lg-gram.md) for the new host. The launcher creates the local directory when you generate its report.
 
 ```sh
 ./dotfiles facter -H "$host"
 ```
 
-Apply the flake for the new host.
+Apply the configuration for the new host.
 
 ```sh
 ./dotfiles switch -H "$host"
@@ -62,7 +68,7 @@ Apply the flake for the new host.
 
 ## Usage
 
-For the existing `lg-gram` host, use the [local flake to apply changes and update](docs/lg-gram.md#updates).
+On Linux, `build`, `switch`, `update`, and `facter` use `$XDG_CONFIG_HOME/<host>-nixos` (usually `~/.config/<host>-nixos`). Set `DOTFILES_LOCAL_FLAKE` to override this directory.
 
 Build the configuration without activating it and inspect the package diff. Pass `-H <hostname>` (or `--host=<hostname>`) if the short hostname differs from the flake output name, and `-- <args>` to forward extra flags to `nh`.
 
@@ -76,13 +82,13 @@ Apply the configuration for the current host.
 dotfiles switch
 ```
 
-Fast-forward `main` from GitHub and apply the configuration.
+From a clean `main` checkout, fast-forward the branch and apply it. Linux also refreshes the local flake’s `dotfiles` input.
 
 ```sh
 dotfiles update
 ```
 
-Run launcher tests, formatting/linting checks, and flake validation.
+Run the launcher tests, formatting checks, and host evaluation with import from derivation disabled on `aarch64-darwin` or `x86_64-linux`.
 
 ```sh
 dotfiles check
@@ -106,7 +112,7 @@ Regenerate `flake.nix` after editing `flake-file.inputs` in the module that owns
 dotfiles write-flake
 ```
 
-On Linux, generate `facter.json` for the current host.
+On Linux, generate or refresh `facter.json` inside the local NixOS flake directory without staging it in Git.
 
 ```sh
 dotfiles facter
