@@ -23,7 +23,10 @@ in
   # TODO: Remove this input once nixpkgs packages Helium for both hosts.
   flake-file.inputs.helium = {
     url = "github:schembriaiden/helium-browser-nix-flake";
-    inputs.nixpkgs.follows = "nixpkgs";
+    inputs = {
+      nixpkgs.follows = "nixpkgs";
+      utils.inputs.systems.follows = "systems";
+    };
   };
 
   den.aspects.browser = {

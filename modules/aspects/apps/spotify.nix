@@ -6,7 +6,10 @@
 {
   flake-file.inputs.spicetify-nix = {
     url = "github:Gerg-L/spicetify-nix";
-    inputs.nixpkgs.follows = "nixpkgs";
+    inputs = {
+      nixpkgs.follows = "nixpkgs";
+      systems.follows = "systems";
+    };
   };
 
   den.aspects.app.spotify = {
@@ -21,7 +24,7 @@
       }:
       let
         spicePkgs = inputs.spicetify-nix.legacyPackages.${pkgs.stdenv.hostPlatform.system};
-        themed = config.catppuccin.enable or false;
+        themed = config.catppuccin.enable;
       in
       {
         imports = [ inputs.spicetify-nix.homeManagerModules.spicetify ];
