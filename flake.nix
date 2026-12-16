@@ -32,6 +32,7 @@
     };
     import-tree.url = "github:denful/import-tree";
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    preservation.url = "github:nix-community/preservation";
     sketchybar-config = {
       url = "github:phucisstupid/sketchybar-config";
       flake = false;
