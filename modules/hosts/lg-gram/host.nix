@@ -9,6 +9,7 @@
     aspects.lg-gram = {
       phuclee.includes = [ den.batteries.primary-user ];
       includes = with den.aspects; [
+        display-manager.greetd
         dns.cloudflare
         (facter ./facter.json)
         keyboard.colemak-dh

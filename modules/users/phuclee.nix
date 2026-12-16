@@ -8,5 +8,8 @@
     window-manager.hyprland
     status-bar.ashell
     screen-locker.hyprlock
+    desktop.hyprsunset
+    desktop.hyprpaper
+    desktop.udiskie
   ];
 }
