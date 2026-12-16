@@ -45,8 +45,10 @@ jobs:
 
   check:
     needs: update-flake
-    # PRs and pushes skip update-flake. Only skip checks for an unchanged daily lock.
-    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.update-flake.outputs.changed == 'true') }}
+    # PRs and pushes skip update-flake. A failed update must stop the workflow.
+    if: >-
+      ${{ !failure() && !cancelled() &&
+          (github.event_name != 'schedule' || needs.update-flake.outputs.changed == 'true') }}
     name: check-${{ matrix.platform }}
     strategy:
       fail-fast: false
