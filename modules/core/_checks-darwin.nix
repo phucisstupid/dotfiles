@@ -12,7 +12,6 @@ let
     mkSmokeCheck
     mkUnthemedTuiAssertions
     tuiUserFixture
-    tuiUserIdentity
     ;
 
   coveredDarwinHosts = [ "MacBook-Air" ];
@@ -238,7 +237,7 @@ in
       ++ mkUnthemedTuiAssertions {
         label = "darwin-tui-unthemed";
         hm = darwinTuiHm;
-        user = tuiUserIdentity;
+        user = isolatedDarwinFlake.den.users.tui-user;
       }
       ++ [
         {

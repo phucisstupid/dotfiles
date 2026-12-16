@@ -10,12 +10,18 @@ rec {
   # batteries, and `provides.to-users` resolution pipeline.
   evalIsolatedFlake =
     fixtureModule:
-    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
-      imports = [
-        (inputs.import-tree.filterNot (lib.hasSuffix "/checks.nix") ../.)
-        fixtureModule
-      ];
-    };
+    let
+      # import-tree passes paths relative to the supplied root directory (`../.`),
+      # so compute the exact root-relative path of `./checks.nix` ("/core/checks.nix").
+      checksPath = lib.removePrefix (toString ../.) (toString ./checks.nix);
+      eval = inputs.flake-parts.lib.evalFlakeModule { inherit inputs; } {
+        imports = [
+          (inputs.import-tree.filterNot (p: p == checksPath) ../.)
+          fixtureModule
+        ];
+      };
+    in
+    eval.config.flake // { inherit (eval.config) den; };
 
   mkSmokeCheck =
     pkgs:
@@ -40,8 +46,6 @@ rec {
     );
 
   hasPackage = name: packages: builtins.elem name (map (p: p.pname or p.name) packages);
-
-  tuiUserIdentity = lib.mapAttrs (_: v: v.content) (import ../users/_identity.nix { inherit lib; });
 
   tuiUserFixture =
     { den, ... }:

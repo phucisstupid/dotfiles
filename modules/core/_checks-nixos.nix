@@ -12,7 +12,6 @@ let
     mkSmokeCheck
     mkUnthemedTuiAssertions
     tuiUserFixture
-    tuiUserIdentity
     ;
 
   coveredNixosHosts = [ "lg-gram" ];
@@ -376,7 +375,7 @@ in
       ++ mkUnthemedTuiAssertions {
         label = "nixos-tui-unthemed";
         hm = nixosTuiHm;
-        user = tuiUserIdentity;
+        user = isolatedNixosFlake.den.users.tui-user;
       }
       ++ [
         {
