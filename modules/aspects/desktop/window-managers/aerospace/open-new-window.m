@@ -43,6 +43,7 @@ static id findNewWindow(id element, NSArray *attributes) {
     return nil;
 
   NSArray *values = CFBridgingRelease(result);
+  if (values.count != 4) return nil;
   if (([values[0] isEqual:@"n"] || [values[0] isEqual:@"N"]) &&
       [values[1] isEqual:@(kAXMenuItemModifierNone)] && [values[2] isEqual:@YES]) {
     return element;
@@ -77,7 +78,11 @@ static int pressNewWindow(NSRunningApplication *app) {
   if (AXUIElementPerformAction((__bridge AXUIElementRef)item, kAXPressAction) != kAXErrorSuccess) {
     return fail(@"Could not open a new window");
   }
-  [app activateWithOptions:0];
+  if (@available(macOS 14.0, *)) {
+    [app activateFromApplication:NSRunningApplication.currentApplication options:0];
+  } else {
+    [app activateWithOptions:0];
+  }
   return EXIT_SUCCESS;
 }
 
@@ -108,10 +113,17 @@ int main(int argc, const char *argv[]) {
     }
 
     NSWorkspaceOpenConfiguration *config = NSWorkspaceOpenConfiguration.configuration;
+    __block BOOL done = NO;
+    __block int status = EXIT_FAILURE;
+    CFRunLoopRef mainLoop = CFRunLoopGetMain();
     void (^finish)(NSRunningApplication *, NSError *) =
         ^(NSRunningApplication *app, NSError *error) {
           (void)app;
-          exit(error ? fail(error.localizedDescription) : EXIT_SUCCESS);
+          dispatch_async(dispatch_get_main_queue(), ^{
+            status = error ? fail(error.localizedDescription) : EXIT_SUCCESS;
+            done = YES;
+            CFRunLoopStop(mainLoop);
+          });
         };
     if (ghostty) {
       // Restoring a session skips Ghostty's initial window. Open $HOME as part of
@@ -130,6 +142,22 @@ int main(int argc, const char *argv[]) {
       }
       [workspace openApplicationAtURL:url configuration:config completionHandler:finish];
     }
-    CFRunLoopRun();
+
+    const CFTimeInterval timeoutSeconds = 10.0;
+    CFRunLoopTimerRef timer = CFRunLoopTimerCreateWithHandler(
+        kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + timeoutSeconds, 0, 0, 0,
+        ^(CFRunLoopTimerRef t) {
+          (void)t;
+          CFRunLoopStop(mainLoop);
+        });
+    CFRunLoopAddTimer(mainLoop, timer, kCFRunLoopDefaultMode);
+    while (!done) {
+      CFRunLoopRunResult runResult =
+          CFRunLoopRunInMode(kCFRunLoopDefaultMode, timeoutSeconds, false);
+      if (runResult == kCFRunLoopRunTimedOut || runResult == kCFRunLoopRunStopped) break;
+    }
+    CFRunLoopTimerInvalidate(timer);
+    CFRelease(timer);
+    return done ? status : fail(@"Timed out waiting for application launch");
   }
 }

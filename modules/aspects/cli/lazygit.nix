@@ -1,35 +1,44 @@
 {
   den.aspects.cli.lazygit.homeManager =
-    { pkgs, ... }:
     {
-      programs.lazygit = {
-        enable = true;
-        settings = {
-          update.method = "never";
-          gui = {
-            border = "rounded";
-            expandFocusedSidePanel = true;
-            showBottomLine = false;
-            showRandomTip = false;
-            nerdFontsVersion = "3";
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    {
+      programs = {
+        lazygit = {
+          enable = true;
+          settings = {
+            update.method = "never";
+            gui = {
+              border = "rounded";
+              expandFocusedSidePanel = true;
+              showBottomLine = false;
+              showRandomTip = false;
+              nerdFontsVersion = "3";
+            };
           };
         };
-      };
 
-      programs.yazi = {
-        plugins = {
-          inherit (pkgs.yaziPlugins) lazygit;
-        };
-        keymap.mgr.prepend_keymap = [
-          {
-            on = [
-              "g"
-              "i"
+        yazi = {
+          plugins = lib.mkIf config.programs.yazi.enable {
+            inherit (pkgs.yaziPlugins) lazygit;
+          };
+          keymap = lib.mkIf config.programs.yazi.enable {
+            mgr.prepend_keymap = [
+              {
+                on = [
+                  "g"
+                  "i"
+                ];
+                run = "plugin lazygit";
+                desc = "Open lazygit";
+              }
             ];
-            run = "plugin lazygit";
-            desc = "Open lazygit";
-          }
-        ];
+          };
+        };
       };
     };
 }

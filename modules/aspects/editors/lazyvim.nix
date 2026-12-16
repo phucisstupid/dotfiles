@@ -6,12 +6,36 @@
   };
 
   den.aspects.editor.lazyvim.homeManager =
-    { lib, options, ... }:
+    {
+      config,
+      lib,
+      options,
+      pkgs,
+      ...
+    }:
+    let
+      themed = config.catppuccin.enable or false;
+      flavor = config.catppuccin.flavor or "mocha";
+      installColorschemes = lib.concatMapStringsSep ", " (c: ''"${c}"'') (
+        lib.optional themed "catppuccin"
+        ++ [
+          "tokyonight"
+          "habamax"
+        ]
+      );
+    in
     {
       config = {
         programs.neovim = {
           enable = true;
           viAlias = true;
+          extraPackages = with pkgs; [
+            curl
+            fd
+            git
+            nodejs
+            ripgrep
+          ];
         };
 
         xdg.configFile = {
@@ -19,33 +43,17 @@
             -- Keep mutable LazyVim state out of the Nix-managed config directory.
             vim.g.lazyvim_json = vim.fn.stdpath("data") .. "/lazyvim.json"
 
-            local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
-            if not (vim.uv or vim.loop).fs_stat(lazypath) then
-              local lazyrepo = "https://github.com/folke/lazy.nvim.git"
-              local out = vim.fn.system({
-                "git",
-                "clone",
-                "--filter=blob:none",
-                "--branch=stable",
-                lazyrepo,
-                lazypath,
-              })
-              if vim.v.shell_error ~= 0 then
-                vim.api.nvim_echo({
-                  { "Failed to clone lazy.nvim:\n", "ErrorMsg" },
-                  { out, "WarningMsg" },
-                  { "\nPress any key to exit..." },
-                }, true, {})
-                vim.fn.getchar()
-                os.exit(1)
-              end
-            end
-            vim.opt.rtp:prepend(lazypath)
+            -- Load lazy.nvim from the Nix store (pinned via flake.lock) rather than
+            -- cloning an unpinned upstream branch at runtime.
+            vim.opt.rtp:prepend("${pkgs.vimPlugins.lazy-nvim}")
 
             require("config.lazy")
           '';
 
           "nvim/lua/config/lazy.lua".text = ''
+            -- LazyVim plugins remain mutably managed in stdpath("data")/lazy and pinned
+            -- in stdpath("data")/lazy-lock.json. Background update checks are disabled;
+            -- run :Lazy update explicitly when you want to bump plugin revisions.
             require("lazy").setup({
               spec = {
                 { "LazyVim/LazyVim", import = "lazyvim.plugins" },
@@ -63,10 +71,10 @@
               },
               lockfile = vim.fn.stdpath("data") .. "/lazy-lock.json",
               install = {
-                colorscheme = { "catppuccin", "tokyonight", "habamax" },
+                colorscheme = { ${installColorschemes} },
               },
               checker = {
-                enabled = true,
+                enabled = false,
                 notify = false,
               },
               performance = {
@@ -82,12 +90,22 @@
               },
             })
           '';
-
+        }
+        // lib.optionalAttrs themed {
           "nvim/lua/plugins/colorscheme.lua".text = ''
             return {
-              "LazyVim/LazyVim",
-              opts = {
-                colorscheme = "catppuccin-nvim",
+              {
+                "catppuccin/nvim",
+                name = "catppuccin",
+                opts = {
+                  flavour = "${flavor}",
+                },
+              },
+              {
+                "LazyVim/LazyVim",
+                opts = {
+                  colorscheme = "catppuccin-nvim",
+                },
               },
             }
           '';

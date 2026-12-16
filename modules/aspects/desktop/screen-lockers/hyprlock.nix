@@ -12,12 +12,46 @@
       }:
       let
         brightnessctl = lib.getExe pkgs.brightnessctl;
-        dpmsCmd = action: "hyprctl dispatch 'hl.dsp.dpms({ action = \"${action}\" })'";
+        pidof = lib.getExe' pkgs.procps "pidof";
+        hyprlock = lib.getExe (
+          if config.programs.hyprlock.package != null then config.programs.hyprlock.package else pkgs.hyprlock
+        );
+        hyprlandEnabled = config.wayland.windowManager.hyprland.enable;
+        niriEnabled = config.wayland.windowManager.niri.enable;
+        hyprctl = lib.getExe' (
+          if config.wayland.windowManager.hyprland.package != null then
+            config.wayland.windowManager.hyprland.package
+          else
+            pkgs.hyprland
+        ) "hyprctl";
+        niri = lib.getExe (
+          if config.wayland.windowManager.niri.package != null then
+            config.wayland.windowManager.niri.package
+          else
+            pkgs.niri
+        );
+        dpmsCmd =
+          action:
+          let
+            hyprCmd = "${hyprctl} dispatch 'hl.dsp.dpms({ action = \"${action}\" })'";
+            niriAction = if action == "enable" then "power-on-monitors" else "power-off-monitors";
+            niriCmd = "${niri} msg action ${niriAction}";
+          in
+          if hyprlandEnabled && niriEnabled then
+            ''if [ -n "''${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then ${hyprCmd}; elif [ -n "''${NIRI_SOCKET:-}" ]; then ${niriCmd}; fi''
+          else if hyprlandEnabled then
+            hyprCmd
+          else if niriEnabled then
+            niriCmd
+          else
+            null;
+        dpmsEnable = dpmsCmd "enable";
+        dpmsDisable = dpmsCmd "disable";
         fontFamily =
           let
             mono = config.fonts.fontconfig.defaultFonts.monospace;
           in
-          if mono != [ ] then lib.head mono else "Maple Mono NF";
+          if mono != [ ] then lib.head mono else "monospace";
         lockSession = "loginctl lock-session";
         themed = (config.catppuccin.enable or false) && (config.catppuccin.hyprlock.enable or false);
       in
@@ -57,7 +91,7 @@
                 inner_color = lib.mkIf themed "$surface0";
                 outer_color = lib.mkIf themed "$accent";
 
-                font_family = lib.mkOptionDefault "Maple Mono NF";
+                font_family = lib.mkOptionDefault fontFamily;
                 font_color = lib.mkIf themed "$text";
 
                 placeholder_text = "Enter Password";
@@ -76,10 +110,12 @@
             enable = true;
             settings = {
               general = {
-                lock_cmd = "pidof hyprlock || hyprlock";
+                lock_cmd = "${pidof} hyprlock || ${hyprlock}";
                 before_sleep_cmd = lockSession;
-                after_sleep_cmd = dpmsCmd "enable";
                 inhibit_sleep = 3;
+              }
+              // lib.optionalAttrs (dpmsEnable != null) {
+                after_sleep_cmd = dpmsEnable;
               };
 
               listener = [
@@ -97,11 +133,13 @@
                   timeout = 300;
                   on-timeout = lockSession;
                 }
-                {
-                  timeout = 330;
-                  on-timeout = dpmsCmd "disable";
-                  on-resume = "${dpmsCmd "enable"} && ${brightnessctl} -r";
-                }
+              ]
+              ++ lib.optional (dpmsDisable != null) {
+                timeout = 330;
+                on-timeout = dpmsDisable;
+                on-resume = "${dpmsEnable} && ${brightnessctl} -r";
+              }
+              ++ [
                 {
                   timeout = 1800;
                   on-timeout = "systemctl suspend";

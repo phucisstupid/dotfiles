@@ -89,6 +89,7 @@
 
             sesh = {
               enable = true;
+              enableTmuxIntegration = lib.mkDefault config.programs.fzf.tmux.enableShellIntegration;
               settings = {
                 dir_length = 2;
                 default_session = lib.mkIf config.programs.eza.enable {

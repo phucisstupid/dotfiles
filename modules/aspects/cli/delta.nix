@@ -1,6 +1,6 @@
 {
   den.aspects.cli.delta.homeManager =
-    { lib, ... }:
+    { config, lib, ... }:
     {
       programs = {
         delta = {
@@ -14,12 +14,14 @@
           };
         };
 
-        lazygit.settings.git.diffRenderers = lib.mkBefore [
-          {
-            colorArg = "always";
-            command = "delta --paging=never --hyperlinks-file-link-format=\"lazygit-edit://{path}:{line}\"";
-          }
-        ];
+        lazygit.settings = lib.mkIf config.programs.lazygit.enable {
+          git.diffRenderers = lib.mkBefore [
+            {
+              colorArg = "always";
+              command = "delta --paging=never --hyperlinks-file-link-format=\"lazygit-edit://{path}:{line}\"";
+            }
+          ];
+        };
       };
     };
 }
