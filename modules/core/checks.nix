@@ -7,11 +7,28 @@ let
       ../../tests/dotfiles-host.sh
     ];
   };
+  automountSrc = lib.fileset.toSource {
+    root = ../..;
+    fileset = lib.fileset.unions [
+      ../../modules/aspects/desktop/_automount.sh
+      ../../tests/automount.sh
+    ];
+  };
+  tmuxScriptsSrc = lib.fileset.toSource {
+    root = ../..;
+    fileset = lib.fileset.unions [
+      ../../modules/aspects/terminal/_tmux-battery.sh
+      ../../modules/aspects/terminal/_tmux-extrakto.sh
+      ../../modules/aspects/terminal/_sesh.sh
+      ../../tests/tmux-scripts.sh
+    ];
+  };
 in
 {
   perSystem =
     { config, pkgs, ... }:
     let
+      dash = lib.getExe pkgs.dash;
       # Force host assertions without building the system closure.
       evalCheck = name: system: builtins.seq system.drvPath (pkgs.runCommand name { } ''touch "$out"'');
 
@@ -33,6 +50,18 @@ in
       packages.dotfiles-checks = pkgs.linkFarm "dotfiles-checks" config.checks;
 
       checks = {
+        automount-script = pkgs.runCommand "automount-script-check" { } ''
+          ${dash} -n ${automountSrc}/modules/aspects/desktop/_automount.sh
+          AUTOMOUNT_SHELL=${dash} ${dash} ${automountSrc}/tests/automount.sh
+          touch "$out"
+        '';
+        tmux-scripts = pkgs.runCommand "tmux-scripts-check" { } ''
+          ${dash} -n ${tmuxScriptsSrc}/modules/aspects/terminal/_tmux-battery.sh
+          ${dash} -n ${tmuxScriptsSrc}/modules/aspects/terminal/_tmux-extrakto.sh
+          ${dash} -n ${tmuxScriptsSrc}/modules/aspects/terminal/_sesh.sh
+          TMUX_TEST_SHELL=${dash} ${dash} ${tmuxScriptsSrc}/tests/tmux-scripts.sh
+          touch "$out"
+        '';
         dotfiles-launcher = pkgs.runCommand "dotfiles-launcher-check" { } ''
           sh -n ${launcherSrc}/dotfiles
           sh ${launcherSrc}/tests/dotfiles-host.sh

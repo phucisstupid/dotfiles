@@ -22,6 +22,8 @@
       }:
       let
         lua = lib.generators.mkLuaInline;
+        catppuccinHyprland =
+          (config.catppuccin.enable or false) && (config.catppuccin.hyprland.enable or false);
       in
       lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
         {
@@ -70,18 +72,18 @@
                   gaps_in = 0;
                   gaps_out = 0;
                 }
-                //
-                  lib.optionalAttrs
-                    ((config.catppuccin.enable or false) && (config.catppuccin.hyprland.enable or false))
-                    {
-                      "col.active_border" = lua "colors.accent";
-                      "col.inactive_border" = lua "colors.surface0";
-                    };
+                // lib.optionalAttrs catppuccinHyprland {
+                  "col.active_border" = lua "colors.accent";
+                  "col.inactive_border" = lua "colors.surface0";
+                };
                 decoration.shadow.enabled = false;
                 misc = {
                   disable_hyprland_logo = true;
                   disable_splash_rendering = true;
                   focus_on_activate = true;
+                }
+                // lib.optionalAttrs catppuccinHyprland {
+                  background_color = lua "colors.base";
                 };
                 input.touchpad.natural_scroll = true;
                 xwayland.force_zero_scaling = true;

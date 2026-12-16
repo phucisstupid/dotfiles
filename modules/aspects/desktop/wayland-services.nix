@@ -19,16 +19,7 @@
         };
       };
 
-    hyprpaper.homeManager =
-      { lib, pkgs, ... }:
-      lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-        services.hyprpaper = {
-          enable = true;
-          settings.splash = false;
-        };
-      };
-
-    udiskie = {
+    automount = {
       nixos.services.udisks2.enable = true;
 
       homeManager =
@@ -38,13 +29,41 @@
           pkgs,
           ...
         }:
+        let
+          notify = config.programs.ashell.enable;
+          runtimePath = lib.makeBinPath (
+            [
+              pkgs.coreutils
+              pkgs.systemd
+              pkgs.udisks
+              pkgs.util-linux
+            ]
+            ++ lib.optional notify pkgs.libnotify
+          );
+        in
         lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-          services.udiskie = {
-            enable = true;
-            tray = if config.programs.ashell.enable then "auto" else "never";
-            notify = config.programs.ashell.enable;
+          systemd.user.services.automount = {
+            Unit = {
+              Description = "Lightweight removable media automounter";
+              After = [
+                "graphical-session.target"
+              ]
+              ++ lib.optional (notify && config.programs.ashell.systemd.enable) "ashell.service";
+              PartOf = [ "graphical-session.target" ];
+            };
+
+            Service = {
+              ExecStart = "${lib.getExe pkgs.dash} ${./_automount.sh}";
+              Environment = [
+                "PATH=${runtimePath}"
+                "AUTOMOUNT_NOTIFY=${if notify then "1" else "0"}"
+              ];
+              Restart = "on-failure";
+              RestartSec = 3;
+            };
+
+            Install.WantedBy = [ "graphical-session.target" ];
           };
-          xsession.preferStatusNotifierItems = lib.mkIf config.programs.ashell.enable true;
         };
     };
   };

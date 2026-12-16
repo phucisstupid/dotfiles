@@ -1,13 +1,15 @@
 {
   den.aspects.cli.bat.homeManager =
-    { pkgs, ... }:
+    { config, lib, ... }:
     {
       programs.bat = {
         enable = true;
         config.style = "numbers,changes,header";
-        extraPackages = [ pkgs.bat-extras.batman ];
       };
 
-      home.shellAliases.man = "batman";
+      home.sessionVariables = {
+        MANPAGER = "sh -c 'col -bx | ${lib.getExe config.programs.bat.package} -l man -p'";
+        MANROFFOPT = "-c";
+      };
     };
 }

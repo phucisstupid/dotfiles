@@ -9,7 +9,6 @@
     status-bar.ashell
     screen-locker.hyprlock
     desktop.hyprsunset
-    desktop.hyprpaper
-    desktop.udiskie
+    desktop.automount
   ];
 }
