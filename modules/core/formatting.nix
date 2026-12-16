@@ -2,6 +2,7 @@
 let
   shIncludes = [
     "dotfiles"
+    "modules/**/_*.sh"
     "tests/*.sh"
   ];
 in

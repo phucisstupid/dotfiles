@@ -7,6 +7,22 @@ let
       ../../tests/dotfiles-host.sh
     ];
   };
+  automountSrc = lib.fileset.toSource {
+    root = ../..;
+    fileset = lib.fileset.unions [
+      ../../modules/aspects/desktop/_automount.sh
+      ../../tests/automount.sh
+    ];
+  };
+  tmuxScriptsSrc = lib.fileset.toSource {
+    root = ../..;
+    fileset = lib.fileset.unions [
+      ../../modules/aspects/terminal/_tmux-battery.sh
+      ../../modules/aspects/terminal/_tmux-extrakto.sh
+      ../../modules/aspects/terminal/_sesh.sh
+      ../../tests/tmux-scripts.sh
+    ];
+  };
 in
 {
   perSystem =
@@ -33,6 +49,18 @@ in
       packages.dotfiles-checks = pkgs.linkFarm "dotfiles-checks" config.checks;
 
       checks = {
+        automount-script = pkgs.runCommand "automount-script-check" { } ''
+          ${lib.getExe pkgs.dash} -n ${automountSrc}/modules/aspects/desktop/_automount.sh
+          AUTOMOUNT_SHELL=${lib.getExe pkgs.dash} ${lib.getExe pkgs.dash} ${automountSrc}/tests/automount.sh
+          touch "$out"
+        '';
+        tmux-scripts = pkgs.runCommand "tmux-scripts-check" { } ''
+          ${lib.getExe pkgs.dash} -n ${tmuxScriptsSrc}/modules/aspects/terminal/_tmux-battery.sh
+          ${lib.getExe pkgs.dash} -n ${tmuxScriptsSrc}/modules/aspects/terminal/_tmux-extrakto.sh
+          ${lib.getExe pkgs.dash} -n ${tmuxScriptsSrc}/modules/aspects/terminal/_sesh.sh
+          TMUX_TEST_SHELL=${lib.getExe pkgs.dash} ${lib.getExe pkgs.dash} ${tmuxScriptsSrc}/tests/tmux-scripts.sh
+          touch "$out"
+        '';
         dotfiles-launcher = pkgs.runCommand "dotfiles-launcher-check" { } ''
           sh -n ${launcherSrc}/dotfiles
           sh ${launcherSrc}/tests/dotfiles-host.sh
