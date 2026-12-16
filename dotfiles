@@ -8,7 +8,7 @@ Commands:
   build            Build this flake without activating (shows package diff)
   switch           Apply this flake
   update           Pull latest changes on main and switch
-  check            Run syntax check and build all flake checks
+  check            Build all flake checks for the current system
   fmt              Format and lint repository files
   gc               Garbage collect old generations and store paths
   write-flake      Regenerate flake.nix
@@ -32,60 +32,11 @@ help | -h | --help)
 esac
 
 caller_pwd=$PWD
-if [ -n "${DOTFILES_LOCAL_FLAKE:-}" ]; then
-	case "$DOTFILES_LOCAL_FLAKE" in
-	/*) ;;
-	*) DOTFILES_LOCAL_FLAKE="$caller_pwd/$DOTFILES_LOCAL_FLAKE" ;;
-	esac
-fi
-
 script_path=$(readlink -f -- "$0")
 cd "${script_path%/*}/"
 
 export NIX_CONFIG="extra-experimental-features = nix-command flakes${NIX_CONFIG:+
 $NIX_CONFIG}"
-
-validate_host() {
-	target_host="$1"
-	host_dir="modules/hosts/$target_host"
-	if [ -z "$target_host" ] || [ "$target_host" != "${target_host##*/}" ] || [ "$target_host" = . ] || [ "$target_host" = .. ] || [ ! -d "$host_dir" ]; then
-		printf '%s\n' "Unknown host '$target_host'." >&2
-		return 1
-	fi
-}
-
-local_flake_dir() {
-	target_host="$1"
-	if [ -n "${DOTFILES_LOCAL_FLAKE:-}" ]; then
-		dir="$DOTFILES_LOCAL_FLAKE"
-	else
-		dir="${XDG_CONFIG_HOME:-${HOME:?}/.config}/${target_host}-nixos"
-	fi
-	if [ "$dir" != / ]; then
-		dir="${dir%/}"
-	fi
-	printf '%s\n' "$dir"
-}
-
-require_local_flake() {
-	target_host="$1"
-	dir=$(local_flake_dir "$target_host")
-	if [ ! -f "$dir/flake.nix" ]; then
-		printf '%s\n' "Missing local hardware flake at $dir/flake.nix." \
-			"Create it following docs/lg-gram.md (or set DOTFILES_LOCAL_FLAKE)." >&2
-		return 1
-	fi
-	printf '%s\n' "$dir"
-}
-
-require_writable_dir() {
-	dir="$1"
-	if [ ! -w "$dir" ]; then
-		printf '%s\n' "Local hardware flake directory '$dir' is not writable by the current user." \
-			"Copy it to a user-owned path (for example ~/.config/<host>-nixos) or adjust its ownership (see docs/lg-gram.md)." >&2
-		return 1
-	fi
-}
 
 generate_facter_report() (
 	report="$1"
@@ -103,21 +54,6 @@ generate_facter_report() (
 	fi >"$temp_report"
 	mv -f "$temp_report" "$report"
 )
-
-do_facter() {
-	if [ "$(uname)" = "Darwin" ]; then
-		printf '%s\n' "facter is only supported on Linux." >&2
-		return 1
-	fi
-	host="${1:-$(hostname -s)}"
-	validate_host "$host"
-	local_flake=$(local_flake_dir "$host")
-	if [ ! -d "$local_flake" ]; then
-		mkdir -p "$local_flake"
-	fi
-	require_writable_dir "$local_flake"
-	generate_facter_report "$local_flake/facter.json"
-}
 
 run_nh() {
 	if command -v nh >/dev/null 2>&1; then
@@ -143,43 +79,8 @@ install_launcher() {
 	fi
 }
 
-do_nh_action() {
-	subcmd="$1"
-	host="$2"
-	shift 2
-	if [ -z "$host" ]; then
-		host=$(hostname -s)
-	fi
-	validate_host "$host"
-	if [ "$(uname)" = "Darwin" ]; then
-		run_nh darwin "$subcmd" . -H "$host" "$@"
-	else
-		local_flake=$(require_local_flake "$host")
-		report="$local_flake/facter.json"
-		if [ ! -f "$report" ] || [ ! -r "$report" ]; then
-			require_writable_dir "$local_flake"
-			generate_facter_report "$report"
-		fi
-		run_nh os "$subcmd" "path:$local_flake" -H "$host" --override-input dotfiles . "$@"
-	fi
-	if [ "$subcmd" = switch ]; then
-		install_launcher
-	fi
-}
-
-do_update() {
-	host="$1"
-	shift
-	if [ -z "$host" ]; then
-		host=$(hostname -s)
-	fi
-	validate_host "$host"
-	local_flake=""
-	if [ "$(uname)" != "Darwin" ]; then
-		local_flake=$(require_local_flake "$host")
-		require_writable_dir "$local_flake"
-	fi
-	branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+update_checkout() {
+	branch=$(git branch --show-current)
 	if [ "$branch" != main ]; then
 		printf '%s\n' "Refusing to update from '${branch:-detached HEAD}'; switch to 'main' first." >&2
 		return 1
@@ -190,40 +91,66 @@ do_update() {
 		return 1
 	fi
 	git pull --ff-only
-	if [ -n "$local_flake" ]; then
-		nix flake update dotfiles --flake "path:$local_flake"
-	fi
-	do_nh_action switch "$host" "$@"
 }
 
-do_check() {
-	os=$(uname)
-	arch=$(uname -m)
-	case "$os:$arch" in
-	Darwin:arm64 | Darwin:aarch64) system=aarch64-darwin ;;
-	Linux:x86_64) system=x86_64-linux ;;
-	*)
-		printf '%s\n' "Unsupported system '$os/$arch'; flake checks are defined for aarch64-darwin and x86_64-linux." >&2
-		return 1
-		;;
-	esac
-	sh -n ./dotfiles
-	check_names=$(
-		nix eval --raw --no-write-lock-file --option allow-import-from-derivation false ".#checks.${system}" \
-			--apply 'checks: builtins.concatStringsSep "\n" (builtins.attrNames checks)'
-	)
-	set --
-	while IFS= read -r check; do
-		[ -n "$check" ] || continue
-		set -- "$@" ".#checks.${system}.${check}"
-	done <<-EOF
-		$check_names
-	EOF
-	if [ "$#" -eq 0 ]; then
-		printf '%s\n' "No flake checks defined for '${system}'." >&2
+run_host_action() {
+	host=${host:-$(hostname -s)}
+	if [ -z "$host" ] || [ "$host" != "${host##*/}" ] || [ "$host" = . ] || [ "$host" = .. ] || [ ! -d "modules/hosts/$host" ]; then
+		printf '%s\n' "Unknown host '$host'." >&2
 		return 1
 	fi
-	nix build --no-link --no-write-lock-file --option allow-import-from-derivation false "$@"
+
+	platform=$(uname)
+	if [ "$platform" = Linux ]; then
+		dir=${DOTFILES_LOCAL_FLAKE:-${XDG_CONFIG_HOME:-${HOME:?}/.config}/$host-nixos}
+		case "$dir" in
+		/*) ;;
+		*) dir="$caller_pwd/$dir" ;;
+		esac
+		dir=${dir%/}
+		report="$dir/facter.json"
+		if [ "$action" = facter ]; then
+			mkdir -p "$dir"
+		elif [ ! -f "$dir/flake.nix" ]; then
+			printf '%s\n' "Missing local hardware flake at $dir/flake.nix." \
+				"See docs/lg-gram.md or set DOTFILES_LOCAL_FLAKE." >&2
+			return 1
+		fi
+		if [ ! -w "$dir" ] && { [ "$action" = update ] || [ "$action" = facter ] || [ ! -r "$report" ]; }; then
+			printf '%s\n' "Local hardware flake directory '$dir' is not writable by the current user." >&2
+			return 1
+		fi
+		if [ "$action" = facter ]; then
+			generate_facter_report "$report"
+			return
+		fi
+	elif [ "$action" = facter ]; then
+		printf '%s\n' "facter is only supported on Linux." >&2
+		return 1
+	elif [ "$platform" != Darwin ]; then
+		printf '%s\n' "Unsupported system '$platform'." >&2
+		return 1
+	fi
+
+	if [ "$action" = update ]; then
+		update_checkout
+		if [ "$platform" = Linux ]; then
+			nix flake update dotfiles --flake "path:$dir"
+		fi
+		action=switch
+	fi
+
+	if [ "$platform" = Linux ]; then
+		if [ ! -f "$report" ] || [ ! -r "$report" ]; then
+			generate_facter_report "$report"
+		fi
+		run_nh os "$action" "path:$dir" -H "$host" --override-input dotfiles . "$@"
+	else
+		run_nh darwin "$action" . -H "$host" "$@"
+	fi
+	if [ "$action" = switch ]; then
+		install_launcher
+	fi
 }
 
 do_install_nix() (
@@ -287,31 +214,18 @@ build | switch | update | facter)
 			;;
 		esac
 	done
-	case "$action" in
-	facter)
-		if [ "$#" -gt 0 ]; then
-			usage >&2
-			exit 1
-		fi
-		do_facter "$host"
-		;;
-	build)
-		do_nh_action build "$host" "$@"
-		;;
-	switch)
-		do_nh_action switch "$host" "$@"
-		;;
-	update)
-		do_update "$host" "$@"
-		;;
-	esac
+	if [ "$action" = facter ] && [ "$#" -gt 0 ]; then
+		usage >&2
+		exit 1
+	fi
+	run_host_action "$@"
 	;;
 check)
 	if [ "$#" -gt 1 ]; then
 		usage >&2
 		exit 1
 	fi
-	do_check
+	nix build --no-link --no-write-lock-file --option allow-import-from-derivation false .#dotfiles-checks
 	;;
 fmt)
 	shift
