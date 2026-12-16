@@ -51,7 +51,7 @@ in
     homeManager =
       { config, ... }:
       let
-        themed = config.catppuccin.enable or false;
+        themed = config.catppuccin.enable;
       in
       {
         home = {

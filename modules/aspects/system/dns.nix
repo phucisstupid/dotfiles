@@ -1,39 +1,52 @@
 { lib, ... }:
 let
   resolver =
-    { servers, tlsHost }:
+    {
+      servers,
+      tlsHost,
+      strict ? true,
+    }:
     {
       # macOS networking.dns configures plain DNS servers (no native DoT);
-      # NixOS enforces strict DNS-over-TLS via systemd-resolved below.
+      # NixOS configures DNS-over-TLS via systemd-resolved below.
       darwin.networking.dns = servers;
 
       nixos = {
         networking = {
           nameservers = map (server: "${server}#${tlsHost}") servers;
 
-          # Keep NetworkManager out of DNS management and disable its
-          # systemd-resolved D-Bus sync so DHCP-assigned DNS servers cannot
-          # leak plaintext queries or conflict with strict DoT.
-          networkmanager = {
-            dns = lib.mkForce "none";
-            settings.main.systemd-resolved = false;
+          # In strict mode, keep NetworkManager out of DNS management and disable
+          # its systemd-resolved D-Bus sync so DHCP-assigned DNS servers cannot
+          # leak plaintext queries or conflict with strict DoT. Priority 90
+          # overrides nixpkgs resolved.nix's priority-100 `"systemd-resolved"`
+          # without locking out host-level `lib.mkForce` overrides.
+          networkmanager = lib.mkIf strict {
+            dns = lib.mkOverride 90 "none";
+            settings.main.systemd-resolved = lib.mkDefault false;
           };
         };
 
         services.resolved = {
           enable = true;
           settings.Resolve = {
-            DNSOverTLS = "true";
-            Domains = [ "~." ];
-            FallbackDNS = [ ];
+            DNSOverTLS = lib.mkDefault (if strict then "true" else "opportunistic");
+            Domains = lib.mkIf strict (lib.mkDefault [ "~." ]);
+            FallbackDNS = lib.mkIf strict (lib.mkDefault [ ]);
           };
         };
       };
     };
+
+  mkProvider =
+    args:
+    resolver args
+    // {
+      opportunistic = resolver (args // { strict = false; });
+    };
 in
 {
   den.aspects.dns = {
-    cloudflare = resolver {
+    cloudflare = mkProvider {
       tlsHost = "cloudflare-dns.com";
       servers = [
         "1.1.1.1"
@@ -42,7 +55,7 @@ in
         "2606:4700:4700::1001"
       ];
     };
-    google = resolver {
+    google = mkProvider {
       tlsHost = "dns.google";
       servers = [
         "8.8.8.8"

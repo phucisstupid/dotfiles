@@ -1,4 +1,5 @@
 {
+  inputs,
   lib,
   den,
   ...
@@ -14,6 +15,10 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    catppuccin = {
+      url = "github:catppuccin/nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   den = {
@@ -22,7 +27,11 @@
         "nix-command"
         "flakes"
       ];
-      homeManager.xdg.enable = true;
+      homeManager = {
+        imports = [ inputs.catppuccin.homeModules.catppuccin ];
+        catppuccin.enable = lib.mkDefault false;
+        xdg.enable = true;
+      };
 
       os.home-manager = {
         useUserPackages = true;

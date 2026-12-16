@@ -1,13 +1,8 @@
-{ inputs, lib, ... }:
+{ lib, ... }:
 let
   palettes = import ./_palette.nix;
 in
 {
-  flake-file.inputs.catppuccin = {
-    url = "github:catppuccin/nix";
-    inputs.nixpkgs.follows = "nixpkgs";
-  };
-
   den.aspects.appearance.theme =
     {
       name,
@@ -108,8 +103,6 @@ in
             inherit (pkgs.stdenv.hostPlatform) isLinux;
           in
           {
-            imports = [ inputs.catppuccin.homeModules.catppuccin ];
-
             catppuccin = {
               enable = true;
               autoEnable = true;

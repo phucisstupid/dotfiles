@@ -29,7 +29,7 @@
       includes = with den.aspects; [
         display-manager.greetd
         dns.cloudflare
-        (facter ./facter.json)
+        facter
         keyboard.colemak-dh
         keyboard.caps2esc
         nix-caches

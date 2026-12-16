@@ -18,9 +18,7 @@ static NSURL *terminalURL(NSWorkspace *workspace, NSString *name) {
   return path ? [NSURL fileURLWithPath:path] : nil;
 }
 
-static NSURL *homeURL(void) {
-  return [NSURL fileURLWithPath:NSHomeDirectory() isDirectory:YES];
-}
+static NSURL *homeURL(void) { return [NSURL fileURLWithPath:NSHomeDirectory() isDirectory:YES]; }
 
 static BOOL openGhosttyWindow(void) {
   // Ghostty can read the folder after we exit. Reuse one named pasteboard so
@@ -78,11 +76,10 @@ static int pressNewWindow(NSRunningApplication *app) {
   if (AXUIElementPerformAction((__bridge AXUIElementRef)item, kAXPressAction) != kAXErrorSuccess) {
     return fail(@"Could not open a new window");
   }
-  if (@available(macOS 14.0, *)) {
-    [app activateFromApplication:NSRunningApplication.currentApplication options:0];
-  } else {
-    [app activateWithOptions:0];
-  }
+  // activateWithOptions:0 is not deprecated (only NSApplicationActivateIgnoringOtherApps was
+  // deprecated) and works from headless background CLI processes on macOS 14+, unlike cooperative
+  // activateFromApplication:options:.
+  [app activateWithOptions:0];
   return EXIT_SUCCESS;
 }
 
@@ -126,9 +123,9 @@ int main(int argc, const char *argv[]) {
           });
         };
     if (ghostty) {
-      // Restoring a session skips Ghostty's initial window. Open $HOME as part of
-      // the launch instead of invoking the service before Ghostty is ready, which
-      // causes LaunchServices to send a reopen event and open a second window.
+      // Restoring a session skips Ghostty's initial window. Open $HOME as part of the launch
+      // instead of invoking the service before Ghostty is ready, which causes LaunchServices to
+      // send a reopen event and open a second window.
       config.arguments = @[ @"--initial-window=false" ];
       [workspace openURLs:@[ homeURL() ]
           withApplicationAtURL:url

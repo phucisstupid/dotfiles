@@ -13,8 +13,9 @@
             update_check = false;
             history_filter = [
               "^secret"
-              "^export .*(_KEY|_TOKEN|_SECRET|PASSWORD)="
-              "^set\\s+((-[a-zA-Z]*[gxlU][a-zA-Z]*|--(global|export|local|universal))\\s+)*[A-Za-z0-9_]*(_KEY|_TOKEN|_SECRET|PASSWORD)(\\s|=)"
+              "^export\\s+.*(_KEY|_TOKEN|_SECRET|PASSWORD)="
+              "^([A-Za-z_][A-Za-z0-9_]*=\\S+\\s+)*[A-Za-z0-9_]*(_KEY|_TOKEN|_SECRET|PASSWORD)="
+              "^set\\s+((-[a-zA-Z]*[gxlU][a-zA-Z]*|--(global|export|local|universal))\\s+)*(--\\s+)?[A-Za-z0-9_]*(_KEY|_TOKEN|_SECRET|PASSWORD)(\\s|=)"
             ];
           };
         };
