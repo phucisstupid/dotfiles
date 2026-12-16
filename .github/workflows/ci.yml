@@ -2,6 +2,8 @@ name: Nix CI
 
 on:
   push:
+    branches:
+      - main
   pull_request:
   workflow_dispatch:
   schedule:
@@ -14,26 +16,9 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  LG_GRAM_EVAL_EXPR: |
-    let
-      flake = builtins.getFlake (toString ./.);
-      cfg = flake.nixosConfigurations.lg-gram.extendModules {
-        modules = [
-          {
-            hardware.facter.reportPath = builtins.toFile "facter.json" "{}";
-            fileSystems."/" = {
-              device = "/dev/null";
-              fsType = "ext4";
-            };
-          }
-        ];
-      };
-    in
-    cfg.config.system.build.toplevel.drvPath
-
 jobs:
   check-linux:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -45,17 +30,20 @@ jobs:
           sh tests/dotfiles-host.sh
 
       - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+        with:
+          use-flakehub: false
 
-      - name: Check formatting and flake-file
+      - name: Build Linux flake checks
         run: |
           nix build --no-link --no-write-lock-file \
             .#checks.x86_64-linux.treefmt \
-            .#checks.x86_64-linux.check-flake-file
-
-      - name: Evaluate lg-gram configuration
-        run: nix eval --impure --raw --expr "$LG_GRAM_EVAL_EXPR"
+            .#checks.x86_64-linux.check-flake-file \
+            .#checks.x86_64-linux.dotfiles-launcher \
+            .#checks.x86_64-linux.nixos-lg-gram-smoke
 
   check-darwin:
+    if: github.event_name != 'schedule'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -67,12 +55,20 @@ jobs:
           sh tests/dotfiles-host.sh
 
       - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+        with:
+          use-flakehub: false
 
-      - name: Check flake and evaluate MacBook-Air configuration
+      - name: Check flake and build Darwin checks
         run: |
           nix flake show --no-write-lock-file
-          nix flake check --no-write-lock-file
-          nix eval --raw --no-write-lock-file .#darwinConfigurations.MacBook-Air.system.drvPath
+          nix build --no-link --no-write-lock-file \
+            .#checks.aarch64-darwin.treefmt \
+            .#checks.aarch64-darwin.check-flake-file \
+            .#checks.aarch64-darwin.dotfiles-launcher
+
+      - name: Evaluate MacBook-Air Darwin configuration
+        run: nix eval --raw --no-write-lock-file .#darwinConfigurations.MacBook-Air.system.drvPath
 
   update-flake:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -84,20 +80,19 @@ jobs:
 
       - uses: DeterminateSystems/nix-installer-action@v23
 
-      - name: Configure Git
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
       - name: Update and verify flake.lock
         run: |
           nix flake update
-          if ! git diff --quiet; then
+          if ! git diff --quiet flake.lock; then
             nix build --no-link --no-write-lock-file \
               .#checks.x86_64-linux.treefmt \
-              .#checks.x86_64-linux.check-flake-file
-            nix eval --impure --raw --expr "$LG_GRAM_EVAL_EXPR"
-            git commit -am "chore: update flake.lock"
+              .#checks.x86_64-linux.check-flake-file \
+              .#checks.x86_64-linux.dotfiles-launcher \
+              .#checks.x86_64-linux.nixos-lg-gram-smoke
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add flake.lock
+            git commit -m "chore: update flake.lock"
             git pull --rebase origin "$GITHUB_REF_NAME"
             git push
           fi
