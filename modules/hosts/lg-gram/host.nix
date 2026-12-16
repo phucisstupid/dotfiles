@@ -14,6 +14,7 @@
         (facter ./facter.json)
         keyboard.colemak-dh
         keyboard.caps2esc
+        nix-caches
       ];
 
       nixos =
