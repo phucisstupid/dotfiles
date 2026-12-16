@@ -8,12 +8,12 @@ Commands:
   build            Build this flake without activating (shows package diff)
   switch           Apply this flake
   update           Pull latest changes on main and switch
-  check            Run launcher tests and flake checks
+  check            Run syntax check and build all flake checks
   fmt              Format and lint repository files
   gc               Garbage collect old generations and store paths
   write-flake      Regenerate flake.nix
   facter           Generate facter.json in the local NixOS flake (Linux only)
-  install-nix      Install Determinate Nix (macOS only)
+  install-nix      Install Determinate Nix from the signed macOS .pkg (macOS only)
 
 Options:
   -h, --help       Show this help message
@@ -78,6 +78,15 @@ require_local_flake() {
 	printf '%s\n' "$dir"
 }
 
+require_writable_dir() {
+	dir="$1"
+	if [ ! -w "$dir" ]; then
+		printf '%s\n' "Local hardware flake directory '$dir' is not writable by the current user." \
+			"Copy it to a user-owned path (for example ~/.config/<host>-nixos) or adjust its ownership (see docs/lg-gram.md)." >&2
+		return 1
+	fi
+}
+
 generate_facter_report() (
 	report="$1"
 	if [ -d "$report" ]; then
@@ -103,7 +112,10 @@ do_facter() {
 	host="${1:-$(hostname -s)}"
 	validate_host "$host"
 	local_flake=$(local_flake_dir "$host")
-	mkdir -p "$local_flake"
+	if [ ! -d "$local_flake" ]; then
+		mkdir -p "$local_flake"
+	fi
+	require_writable_dir "$local_flake"
 	generate_facter_report "$local_flake/facter.json"
 }
 
@@ -145,6 +157,7 @@ do_nh_action() {
 		local_flake=$(require_local_flake "$host")
 		report="$local_flake/facter.json"
 		if [ ! -f "$report" ] || [ ! -r "$report" ]; then
+			require_writable_dir "$local_flake"
 			generate_facter_report "$report"
 		fi
 		run_nh os "$subcmd" "path:$local_flake" -H "$host" --override-input dotfiles . "$@"
@@ -164,6 +177,7 @@ do_update() {
 	local_flake=""
 	if [ "$(uname)" != "Darwin" ]; then
 		local_flake=$(require_local_flake "$host")
+		require_writable_dir "$local_flake"
 	fi
 	branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
 	if [ "$branch" != main ]; then
@@ -194,9 +208,8 @@ do_check() {
 		;;
 	esac
 	sh -n ./dotfiles
-	sh tests/dotfiles-host.sh
 	check_names=$(
-		nix eval --raw --no-write-lock-file ".#checks.${system}" \
+		nix eval --raw --no-write-lock-file --option allow-import-from-derivation false ".#checks.${system}" \
 			--apply 'checks: builtins.concatStringsSep "\n" (builtins.attrNames checks)'
 	)
 	set --
@@ -210,7 +223,7 @@ do_check() {
 		printf '%s\n' "No flake checks defined for '${system}'." >&2
 		return 1
 	fi
-	nix build --no-link --no-write-lock-file "$@"
+	nix build --no-link --no-write-lock-file --option allow-import-from-derivation false "$@"
 }
 
 do_install_nix() (
@@ -223,11 +236,19 @@ do_install_nix() (
 		exit 0
 	fi
 	printf '%s\n' "Installing Determinate Nix (required by MacBook-Air nix.enable = false)..."
-	tmp_dir="${TMPDIR:-/tmp}"
-	installer=$(mktemp "${tmp_dir%/}/determinate-nix-installer.XXXXXX")
-	trap 'rm -f "$installer"' EXIT
-	curl --proto '=https' --tlsv1.2 -sSfL https://install.determinate.systems/nix -o "$installer"
-	sh "$installer" install
+	tmp_base="${TMPDIR:-/tmp}"
+	tmp_dir=$(mktemp -d "${tmp_base%/}/determinate-nix.XXXXXX")
+	trap 'rm -rf "$tmp_dir"' EXIT
+	pkg="$tmp_dir/Determinate.pkg"
+	curl --proto '=https' --tlsv1.2 -sSfL \
+		https://install.determinate.systems/determinate-pkg/stable/Universal -o "$pkg"
+	sig=$(pkgutil --check-signature "$pkg")
+	if ! printf '%s\n' "$sig" | grep -qF "Notarization: trusted by the Apple notary service" ||
+		! printf '%s\n' "$sig" | grep -qF "Developer ID Installer: Determinate Systems, Inc. (X3JQ4VPJZ6)"; then
+		printf '%s\n' "Determinate.pkg failed signature/notarization verification." >&2
+		exit 1
+	fi
+	sudo installer -pkg "$pkg" -target /
 )
 
 case "$action" in

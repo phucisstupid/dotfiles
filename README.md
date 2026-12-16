@@ -25,7 +25,7 @@ cd dotfiles
 
 ### macOS
 
-Install Determinate Nix if needed (matches `nix.enable = false` in [`MacBook-Air/host.nix`](modules/hosts/MacBook-Air/host.nix)). You can run the launcher command below or use the signed macOS `.pkg` from [Determinate Systems](https://docs.determinate.systems/).
+Install Determinate Nix if needed (matches `nix.enable = false` in [`MacBook-Air/host.nix`](modules/hosts/MacBook-Air/host.nix)). The launcher command downloads the official Universal `Determinate.pkg`, verifies its Apple signature, notarization, and Determinate Systems Team ID (`X3JQ4VPJZ6`) with `pkgutil --check-signature`, and installs it via `sudo installer` (or install manually from [Determinate Systems](https://docs.determinate.systems/)).
 
 ```sh
 ./dotfiles install-nix
@@ -45,7 +45,7 @@ For `lg-gram`, follow [docs/lg-gram.md](docs/lg-gram.md) to create the local har
 
 ### Adding a new host
 
-- Put your user configuration in `modules/users/<username>.nix` and set the user aspect name to match your account. See [`wow.nix`](modules/users/wow.nix) and [`phuclee.nix`](modules/users/phuclee.nix) for examples.
+- Put your user configuration in `modules/users/<username>.nix`, set `den.users.<username>` (`fullName` and `email`, required by `modules/core/defaults.nix`, or import `modules/users/_identity.nix`), and name the user aspect to match your account. See [`wow.nix`](modules/users/wow.nix) and [`phuclee.nix`](modules/users/phuclee.nix) for examples.
 - Copy the example host directory to `modules/hosts/<hostname>/`, using [`MacBook-Air`](modules/hosts/MacBook-Air/) for macOS or [`lg-gram`](modules/hosts/lg-gram/) for Linux. Update the host and user names throughout the copied files. The macOS `host.nix` imports `./_homebrew.nix` and `./_system-defaults.nix`, so both files are required. On Linux, rename or remove `flake.nixosModules.lg-gram-disko` if you copied `lg-gram/` so module output names do not collide.
 - Stage the new modules so the Git-backed flake can see them (never commit `facter.json`).
 
@@ -89,13 +89,13 @@ Require a clean working tree on `main`, fast-forward `main` from GitHub, refresh
 dotfiles update
 ```
 
-Run launcher syntax/unit tests and build all `.#checks.<system>.*` flake checks for the current supported system (`aarch64-darwin` or `x86_64-linux`).
+Run launcher syntax check and build all `.#checks.<system>.*` flake checks (including sandboxed launcher unit tests) with IFD disabled for the current supported system (`aarch64-darwin` or `x86_64-linux`).
 
 ```sh
 dotfiles check
 ```
 
-Format and lint repository files (`nixfmt`, `deadnix`, `statix`, `shfmt`, `shellcheck`, `actionlint`).
+Format and lint repository files (`nixfmt`, `deadnix`, `statix`, `shfmt`, `shellcheck`, `actionlint`, `clang-format`).
 
 ```sh
 dotfiles fmt

@@ -105,7 +105,38 @@ Then install NixOS to `/mnt`:
 sudo nixos-install --flake "path:$local_flake#lg-gram"
 ```
 
-After booting into the installed system, clone this repository to a permanent location (such as `~/dotfiles`) and point `inputs.dotfiles.url` in `/etc/nixos/flake.nix` at that checkout. Either copy `/etc/nixos/{flake.nix,flake.lock,facter.json}` into `$HOME/.config/lg-gram-nixos` as `phuclee` (the default `dotfiles` path), or set `DOTFILES_LOCAL_FLAKE=/etc/nixos` when running `dotfiles`.
+After booting into the installed system, clone this repository to a permanent location (such as `~/dotfiles`) and copy the install flake into a user-owned directory so unprivileged `dotfiles update` and `dotfiles facter` can write `flake.lock` and `facter.json` (do not point `DOTFILES_LOCAL_FLAKE` at a root-owned `/etc/nixos`):
+
+```sh
+mkdir -p "$HOME/.config/lg-gram-nixos"
+sudo cp /etc/nixos/flake.nix /etc/nixos/flake.lock /etc/nixos/facter.json "$HOME/.config/lg-gram-nixos/"
+sudo chown -R "$USER:users" "$HOME/.config/lg-gram-nixos"
+```
+
+Then update `inputs.dotfiles.url` in `$HOME/.config/lg-gram-nixos/flake.nix` to point at your checkout (for example `git+file:///home/phuclee/dotfiles`). If you prefer keeping the local flake at a custom path (such as `/etc/nixos`), ensure the directory and its files are writable by your user before setting `DOTFILES_LOCAL_FLAKE`.
+
+## DNS-over-TLS and captive portals
+
+`lg-gram` includes `dns.cloudflare`, which enforces strict Cloudflare DNS-over-TLS (`DNSOverTLS = "true"`, `Domains = [ "~." ]`, `FallbackDNS = [ ]`) and keeps NetworkManager out of DNS management (`networking.networkmanager.dns = "none"` and `systemd-resolved = false`) so DHCP-assigned DNS servers cannot leak plaintext queries.
+
+The trade-off is that captive-portal Wi-Fi networks, networks blocking outbound TCP port 853, or corporate/VPN split-DNS configurations pushed by NetworkManager will not resolve until temporarily relaxed:
+
+- **Temporary runtime workaround** (for a captive portal or blocked port 853 on interface `wlan0`, reset automatically on reconnect or reboot):
+
+```sh
+# Inspect the DHCP-assigned DNS server on the Wi-Fi connection:
+nmcli -g IP4.DNS device show wlan0
+
+# Temporarily allow plaintext/opportunistic DNS on wlan0 to complete portal sign-in:
+sudo resolvectl dns wlan0 <gateway-or-dhcp-dns-ip>
+sudo resolvectl dnsovertls wlan0 no
+sudo resolvectl domain wlan0 '~.'
+
+# Restore strict DoT once signed in (or toggle Wi-Fi):
+sudo resolvectl revert wlan0
+```
+
+- **Declarative host opt-out** (for networks requiring VPN/corporate split DNS or opportunistic DoT): switch `dns.cloudflare` to `dns.cloudflare.opportunistic` (or `dns.google.opportunistic`) in `modules/hosts/lg-gram/host.nix`, or override `networking.networkmanager.dns` / `services.resolved.settings.Resolve` directly without fighting `lib.mkForce`.
 
 ## Fingerprint authentication
 

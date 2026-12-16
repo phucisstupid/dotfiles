@@ -31,10 +31,27 @@ uname)
   ;;
 hostname) printf '%s\n' local-host ;;
 sudo)
+  if [ "${1:-}" = installer ]; then
+    printf '%s %s\n' "${0##*/}" "$*"
+    exit 0
+  fi
   [ "$*" = "${DOTFILES_TEST_FACTER_COMMAND:-nixos-facter}" ] || exit 1
   default_report='{}'
   printf '%s\n' "${DOTFILES_TEST_REPORT:-$default_report}"
   exit "${DOTFILES_TEST_FACTER_STATUS:-0}"
+  ;;
+pkgutil)
+  if [ "${DOTFILES_TEST_PKGUTIL_STATUS:-0}" -ne 0 ]; then
+    exit "${DOTFILES_TEST_PKGUTIL_STATUS}"
+  fi
+  if [ "${DOTFILES_TEST_PKG_SIGNATURE+set}" = set ]; then
+    printf '%s\n' "$DOTFILES_TEST_PKG_SIGNATURE"
+  else
+    printf '%s\n' \
+      '   Status: signed by a developer certificate issued by Apple for distribution' \
+      '   Notarization: trusted by the Apple notary service' \
+      '    1. Developer ID Installer: Determinate Systems, Inc. (X3JQ4VPJZ6)'
+  fi
   ;;
 git)
   [ "$PWD" = "$DOTFILES_TEST_REPO" ] || exit 1
@@ -57,16 +74,18 @@ git)
   ;;
 nix)
   [ "$PWD" = "$DOTFILES_TEST_REPO" ] || exit 1
-  if [ "${1:-}" = eval ] && [ "${2:-}" = --raw ] && [ "${3:-}" = --no-write-lock-file ] && [ "${5:-}" = --apply ]; then
+  if [ "${1:-}" = eval ] && [ "${2:-}" = --raw ] && [ "${3:-}" = --no-write-lock-file ] &&
+    [ "${4:-}" = --option ] && [ "${5:-}" = allow-import-from-derivation ] && [ "${6:-}" = false ] &&
+    [ "${8:-}" = --apply ]; then
     if [ "${DOTFILES_TEST_CHECKS+set}" = set ]; then
       printf '%s\n' "$DOTFILES_TEST_CHECKS"
     else
-      case "${4:-}" in
+      case "${7:-}" in
       .#checks.aarch64-darwin)
-        printf '%s\n' check-flake-file darwin-macbook-air-smoke dotfiles-launcher treefmt
+        printf '%s\n' check-flake-file darwin-macbook-air-optin-smoke darwin-macbook-air-smoke dotfiles-launcher treefmt
         ;;
       .#checks.x86_64-linux)
-        printf '%s\n' check-flake-file dotfiles-launcher nixos-lg-gram-smoke treefmt
+        printf '%s\n' check-flake-file dotfiles-launcher nixos-lg-gram-optin-smoke nixos-lg-gram-smoke treefmt
         ;;
       *) exit 1 ;;
       esac
@@ -80,7 +99,7 @@ curl)
   prev=""
   for arg in "$@"; do
     if [ "$prev" = -o ]; then
-      printf '%s\n' '#!/bin/sh' >"$arg"
+      printf '%s\n' 'fake-pkg' >"$arg"
       break
     fi
     prev="$arg"
@@ -93,10 +112,10 @@ nh | sh)
 esac
 EOF
 chmod +x "$stub_dir/stub"
-for command in uname hostname sudo nixos-facter git nh nix sh curl; do
+for command in uname hostname sudo nixos-facter git nh nix sh curl pkgutil; do
 	ln -s stub "$stub_dir/$command"
 done
-for command in cat dirname grep ln mkdir mktemp mv readlink rm; do
+for command in cat chmod dirname grep ln mkdir mktemp mv readlink rm; do
 	ln -s "$(command -v "$command")" "$stub_dir/$command"
 done
 export PATH="$stub_dir"
@@ -192,6 +211,26 @@ fi
 set -- "$report".*
 [ ! -e "$1" ]
 
+# Read-only local flake fails fast with actionable message on write actions (facter, update, build without report),
+# while build still succeeds if facter.json already exists and is readable.
+ro_flake="$test_dir/ro-flake"
+mkdir -p "$ro_flake"
+printf '%s\n' '{ }' >"$ro_flake/flake.nix"
+chmod 0555 "$ro_flake"
+for action in facter update build; do
+	if output=$(HOME="$test_home" DOTFILES_LOCAL_FLAKE="$ro_flake" DOTFILES_TEST_PLATFORM=Linux "$dotfiles" "$action" -H selected-host 2>&1); then
+		chmod 0755 "$ro_flake"
+		printf '%s\n' "Linux $action must fail when local flake directory is read-only and write is required." >&2
+		exit 1
+	fi
+	printf '%s\n' "$output" | grep -qF "Local hardware flake directory '$ro_flake' is not writable by the current user."
+done
+chmod 0755 "$ro_flake"
+printf '%s\n' '{}' >"$ro_flake/facter.json"
+chmod 0555 "$ro_flake"
+[ "$(HOME="$test_home" DOTFILES_LOCAL_FLAKE="$ro_flake" DOTFILES_TEST_PLATFORM=Linux "$dotfiles" build -H selected-host)" = "nh os build path:$ro_flake -H selected-host --override-input dotfiles ." ]
+chmod 0755 "$ro_flake"
+
 # Unsupported-platform facter (Darwin) and install-nix (Linux) write to stderr and exit non-zero.
 if stdout=$(DOTFILES_TEST_PLATFORM=Darwin run_dotfiles facter 2>"$test_dir/stderr") ||
 	[ -n "$stdout" ] ||
@@ -207,7 +246,7 @@ if stdout=$(DOTFILES_TEST_PLATFORM=Linux run_dotfiles install-nix 2>"$test_dir/s
 	exit 1
 fi
 
-# install-nix on Darwin reports already installed when nix is present, or downloads Determinate Nix to a temp file.
+# install-nix on Darwin reports already installed when nix is present, or downloads and verifies the signed Determinate .pkg.
 [ "$(DOTFILES_TEST_PLATFORM=Darwin run_dotfiles install-nix)" = "Nix is already installed." ]
 
 rm "$stub_dir/nix"
@@ -215,10 +254,32 @@ install_tmp="$test_dir/install-tmp"
 mkdir -p "$install_tmp"
 output=$(TMPDIR="$install_tmp/" DOTFILES_TEST_PLATFORM=Darwin run_dotfiles install-nix)
 printf '%s\n' "$output" | grep -qF "Installing Determinate Nix (required by MacBook-Air nix.enable = false)..."
-printf '%s\n' "$output" | grep -qF "curl --proto =https --tlsv1.2 -sSfL https://install.determinate.systems/nix -o $install_tmp/determinate-nix-installer."
-printf '%s\n' "$output" | grep -qE "^sh $install_tmp/determinate-nix-installer\\.[^ ]+ install\$"
-set -- "$install_tmp"/determinate-nix-installer.*
+printf '%s\n' "$output" | grep -qF "curl --proto =https --tlsv1.2 -sSfL https://install.determinate.systems/determinate-pkg/stable/Universal -o $install_tmp/determinate-nix."
+printf '%s\n' "$output" | grep -qE "^sudo installer -pkg $install_tmp/determinate-nix\\.[^/]+/Determinate\\.pkg -target /\$"
+set -- "$install_tmp"/determinate-nix.*
 [ ! -e "$1" ]
+
+# install-nix must reject invalid/wrong-signer packages and pkgutil failures without calling sudo installer.
+if output=$(TMPDIR="$install_tmp/" DOTFILES_TEST_PLATFORM=Darwin DOTFILES_TEST_PKG_SIGNATURE="Developer ID Installer: Untrusted Corp (FAKE123456)" run_dotfiles install-nix 2>&1); then
+	printf '%s\n' 'install-nix must reject packages with unexpected signer or missing notarization.' >&2
+	exit 1
+fi
+printf '%s\n' "$output" | grep -qF "Determinate.pkg failed signature/notarization verification."
+if printf '%s\n' "$output" | grep -qF "sudo installer"; then
+	printf '%s\n' 'install-nix must not run sudo installer when verification fails.' >&2
+	exit 1
+fi
+set -- "$install_tmp"/determinate-nix.*
+[ ! -e "$1" ]
+
+if output=$(TMPDIR="$install_tmp/" DOTFILES_TEST_PLATFORM=Darwin DOTFILES_TEST_PKGUTIL_STATUS=1 run_dotfiles install-nix 2>&1); then
+	printf '%s\n' 'install-nix must fail when pkgutil --check-signature exits non-zero.' >&2
+	exit 1
+fi
+if printf '%s\n' "$output" | grep -qF "sudo installer"; then
+	printf '%s\n' 'install-nix must not run sudo installer when pkgutil fails.' >&2
+	exit 1
+fi
 ln -s stub "$stub_dir/nix"
 
 if run_dotfiles install-nix --extra >/dev/null 2>&1; then
@@ -285,14 +346,12 @@ for host in missing-host ../hosts/selected-host; do
 	fi
 done
 
-# check discovers and builds all flake checks dynamically for supported systems, and fails on unsupported ones.
+# check discovers and builds all flake checks dynamically with IFD disabled (and does not double-run tests/dotfiles-host.sh).
 [ "$(DOTFILES_TEST_PLATFORM=Darwin DOTFILES_TEST_ARCH=arm64 run_dotfiles check)" = 'sh -n ./dotfiles
-sh tests/dotfiles-host.sh
-nix build --no-link --no-write-lock-file .#checks.aarch64-darwin.check-flake-file .#checks.aarch64-darwin.darwin-macbook-air-smoke .#checks.aarch64-darwin.dotfiles-launcher .#checks.aarch64-darwin.treefmt' ]
+nix build --no-link --no-write-lock-file --option allow-import-from-derivation false .#checks.aarch64-darwin.check-flake-file .#checks.aarch64-darwin.darwin-macbook-air-optin-smoke .#checks.aarch64-darwin.darwin-macbook-air-smoke .#checks.aarch64-darwin.dotfiles-launcher .#checks.aarch64-darwin.treefmt' ]
 
 [ "$(DOTFILES_TEST_PLATFORM=Linux DOTFILES_TEST_ARCH=x86_64 run_dotfiles check)" = 'sh -n ./dotfiles
-sh tests/dotfiles-host.sh
-nix build --no-link --no-write-lock-file .#checks.x86_64-linux.check-flake-file .#checks.x86_64-linux.dotfiles-launcher .#checks.x86_64-linux.nixos-lg-gram-smoke .#checks.x86_64-linux.treefmt' ]
+nix build --no-link --no-write-lock-file --option allow-import-from-derivation false .#checks.x86_64-linux.check-flake-file .#checks.x86_64-linux.dotfiles-launcher .#checks.x86_64-linux.nixos-lg-gram-optin-smoke .#checks.x86_64-linux.nixos-lg-gram-smoke .#checks.x86_64-linux.treefmt' ]
 
 if stdout=$(DOTFILES_TEST_PLATFORM=Darwin DOTFILES_TEST_ARCH=x86_64 run_dotfiles check 2>"$test_dir/stderr") ||
 	[ -n "$stdout" ] ||

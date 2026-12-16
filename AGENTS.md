@@ -20,11 +20,11 @@ Follow the Boy Scout Rule. Make small cleanups in modules you already touch whil
 
 Run these from the repository root with Nix flakes enabled.
 
-- `nix fmt` (or `./dotfiles fmt`) runs treefmt with `nixfmt`, `deadnix`, `statix`, `shfmt`, `shellcheck`, and `actionlint`. Review its changes before committing.
+- `nix fmt` (or `./dotfiles fmt`) runs treefmt with `nixfmt`, `deadnix`, `statix`, `shfmt`, `shellcheck`, `actionlint`, and `clang-format`. Review its changes before committing.
 - `./dotfiles write-flake` regenerates `flake.nix`. Change `flake-file.inputs` in the owning module first and commit the resulting flake and any related lockfile changes.
 - `./dotfiles build` (or `nh darwin build . -H MacBook-Air`) builds the configuration without activating it and shows the package diff. On NixOS, `./dotfiles build`, `switch`, `update`, and `facter` target the out-of-repo local hardware flake (see [docs/lg-gram.md](docs/lg-gram.md)).
 - `./dotfiles switch` applies the configuration for the current short hostname. `./dotfiles update` requires a clean `main` checkout, fast-forwards `main` (and refreshes the local flake's `dotfiles` input on Linux), and applies it.
-- `./dotfiles check` runs launcher syntax/unit tests and builds all flake checks for the current supported system (`aarch64-darwin` or `x86_64-linux`). `./dotfiles gc` cleans old generations with safe retention defaults (`--keep 5 --keep-since 7d --keep-one`).
+- `./dotfiles check` runs launcher syntax check and builds all flake checks (including sandboxed launcher unit tests) with IFD disabled for the current supported system (`aarch64-darwin` or `x86_64-linux`). `./dotfiles gc` cleans old generations with safe retention defaults (`--keep 5 --keep-since 7d --keep-one`).
 
 ## Coding Style
 
@@ -32,7 +32,7 @@ Use two-space indentation and descriptive lowercase Nix filenames such as `obs-s
 
 ## Validation
 
-Build each affected host configuration before opening a PR. For changes to `dotfiles`, run `sh -n ./dotfiles`, `./dotfiles --help`, and `sh tests/dotfiles-host.sh` (or `./dotfiles check`). CI builds all Linux and Darwin flake checks (including launcher tests, formatting, and host evaluations), opens PRs for daily `flake.lock` updates after verifying both platforms, and scans for secrets. Keep credentials out of tracked files.
+Build each affected host configuration before opening a PR. For changes to `dotfiles`, run `sh -n ./dotfiles`, `./dotfiles --help`, and `sh tests/dotfiles-host.sh` (or `./dotfiles check`). CI runs `./dotfiles check` with IFD disabled on both Linux and macOS runners (including launcher tests, formatting, and host/opt-in smoke checks), verifies daily `flake.lock` updates on both Linux and macOS runners before opening PRs, and scans for secrets. Keep credentials out of tracked files.
 
 ## Commits and Pull Requests
 
