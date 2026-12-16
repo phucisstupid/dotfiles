@@ -71,31 +71,6 @@ in
             enableTransience = true;
             presets = [ "nerd-font-symbols" ];
             settings = {
-              scan_timeout = 10;
-              format = lib.concatStrings [
-                "$username"
-                "$hostname"
-                "$directory"
-                "$git_branch"
-                "$git_state"
-                "$git_status"
-                "$git_metrics"
-                "$jj_bookmark"
-                "$nix_shell"
-                "$direnv"
-                "$python"
-                "$nodejs"
-                "$rust"
-                "$golang"
-                "$lua"
-                "$zig"
-                "$package"
-                "$cmd_duration"
-                "$jobs"
-                "$battery"
-                "$line_break"
-                "$character"
-              ];
               character = {
                 success_symbol = "[❯](green)";
                 error_symbol = "[✗](red)";
@@ -103,13 +78,10 @@ in
               };
               directory = {
                 truncation_length = 4;
-                truncation_symbol = "…/";
                 style = "bold lavender";
               };
               git_branch.style = "bold mauve";
               git_metrics.disabled = false;
-              cmd_duration.min_time = 2000;
-              nix_shell.heuristic = true;
               direnv.disabled = false;
               battery.display = [ { threshold = 30; } ];
             };
