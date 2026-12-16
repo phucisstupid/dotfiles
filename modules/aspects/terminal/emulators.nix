@@ -34,21 +34,9 @@ in
           package = lib.mkIf isDarwin pkgs.ghostty-bin;
           settings = {
             mouse-hide-while-typing = true;
-            window-padding-x = 8;
-            window-padding-y = 6;
-            window-padding-balance = true;
-            window-padding-color = "extend";
-            resize-overlay = "never";
-            confirm-close-surface = false;
-            shell-integration-features = "no-cursor,sudo,title,ssh-env,ssh-terminfo,path";
           }
           // lib.optionalAttrs isDarwin {
             macos-option-as-alt = true;
-            macos-titlebar-style = "hidden";
-            font-thicken = true;
-          }
-          // lib.optionalAttrs isLinux {
-            window-decoration = false;
           };
         };
       };

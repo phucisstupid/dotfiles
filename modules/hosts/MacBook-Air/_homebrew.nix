@@ -33,7 +33,7 @@
       "hopper-disassembler"
       "lbjlaq/antigravity-manager/antigravity-tools"
       "phucisstupid/tap/nocaps"
-      "phucisstupid/tap/openaway"
+      "phucisstupid/tap/wink"
       "protonvpn"
       "t3-code"
     ];
