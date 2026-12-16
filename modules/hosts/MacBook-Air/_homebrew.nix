@@ -28,7 +28,6 @@
 
     casks = [
       "antigravity"
-      "bruno"
       "chatgpt"
       "hopper-disassembler"
       "lbjlaq/antigravity-manager/antigravity-tools"
