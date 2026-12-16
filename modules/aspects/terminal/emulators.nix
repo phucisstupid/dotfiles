@@ -26,7 +26,7 @@ in
     ghostty.homeManager =
       { lib, pkgs, ... }:
       let
-        inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux;
+        inherit (pkgs.stdenv.hostPlatform) isDarwin;
       in
       {
         programs.ghostty = {
