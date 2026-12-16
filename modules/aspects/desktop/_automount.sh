@@ -67,47 +67,47 @@ check_device() {
 	dev_label=""
 
 	while IFS= read -r info_line; do
-		strip_ws "$info_line"
-		case "$val" in
-		org.freedesktop.UDisks2.*:)
+		case "$info_line" in
+		"  org.freedesktop.UDisks2."*:)
+			strip_ws "$info_line"
 			iface=${val%:}
 			if [ "$iface" = org.freedesktop.UDisks2.Filesystem ]; then
 				has_fs=1
 			fi
 			;;
-		HintAuto:*)
-			if [ "$iface" = org.freedesktop.UDisks2.Block ]; then
-				strip_ws "${val#HintAuto:}"
+		"    HintAuto:"*)
+			if [ "$iface" = org.freedesktop.UDisks2.Block ] && [ -z "$hint_auto" ]; then
+				strip_ws "${info_line#"    HintAuto:"}"
 				hint_auto=$val
 			fi
 			;;
-		HintIgnore:*)
-			if [ "$iface" = org.freedesktop.UDisks2.Block ]; then
-				strip_ws "${val#HintIgnore:}"
+		"    HintIgnore:"*)
+			if [ "$iface" = org.freedesktop.UDisks2.Block ] && [ -z "$hint_ignore" ]; then
+				strip_ws "${info_line#"    HintIgnore:"}"
 				hint_ignore=$val
 			fi
 			;;
-		HintSystem:*)
-			if [ "$iface" = org.freedesktop.UDisks2.Block ]; then
-				strip_ws "${val#HintSystem:}"
+		"    HintSystem:"*)
+			if [ "$iface" = org.freedesktop.UDisks2.Block ] && [ -z "$hint_system" ]; then
+				strip_ws "${info_line#"    HintSystem:"}"
 				hint_system=$val
 			fi
 			;;
-		IdLabel:*)
+		"    IdLabel:"*)
 			if [ "$iface" = org.freedesktop.UDisks2.Block ]; then
-				strip_ws "${val#IdLabel:}"
+				strip_ws "${info_line#"    IdLabel:"}"
 				dev_label=$val
 			fi
 			;;
-		IdUsage:*)
+		"    IdUsage:"*)
 			if [ "$iface" = org.freedesktop.UDisks2.Block ]; then
-				strip_ws "${val#IdUsage:}"
+				strip_ws "${info_line#"    IdUsage:"}"
 				id_usage=$val
 			fi
 			;;
-		MountPoints:*)
+		"    MountPoints:"*)
 			if [ "$iface" = org.freedesktop.UDisks2.Filesystem ]; then
-				strip_ws "${val#MountPoints:}"
+				strip_ws "${info_line#"    MountPoints:"}"
 				mount_points=$val
 			fi
 			;;
@@ -184,15 +184,15 @@ EOF
 
 mount_existing() {
 	devices=$(lsblk -Pnpo NAME,RM,HOTPLUG,FSTYPE,MOUNTPOINTS 2>/dev/null) || return 0
-	while IFS= read -r line; do
-		case "$line" in
+	while IFS= read -r lsblk_line; do
+		case "$lsblk_line" in
 		*' RM="1" '* | *' HOTPLUG="1" '*)
-			case "$line" in
+			case "$lsblk_line" in
 			*' FSTYPE="" '* | *' FSTYPE="crypto_LUKS" '* | *' FSTYPE="swap" '*) continue ;;
 			esac
-			case "$line" in
+			case "$lsblk_line" in
 			*' MOUNTPOINTS=""')
-				dev=${line#NAME=\"}
+				dev=${lsblk_line#NAME=\"}
 				dev=${dev%%\"*}
 				mount_device "$dev"
 				;;
@@ -241,11 +241,33 @@ handle_event() {
 	mount_device "$devname"
 }
 
-mount_existing
-
-reset_event
 udevadm monitor --udev --subsystem-match=block --property | {
+	reset_event
+	scanned=0
+	in_header=0
 	while IFS= read -r line; do
+		if [ "$scanned" -eq 0 ]; then
+			case "$line" in
+			"monitor will print"*)
+				in_header=1
+				continue
+				;;
+			"")
+				if [ "$in_header" -eq 1 ]; then
+					mount_existing
+					scanned=1
+					continue
+				fi
+				;;
+			*)
+				if [ "$in_header" -eq 1 ]; then
+					continue
+				fi
+				mount_existing
+				scanned=1
+				;;
+			esac
+		fi
 		case "$line" in
 		"")
 			handle_event
@@ -261,6 +283,9 @@ udevadm monitor --udev --subsystem-match=block --property | {
 		DM_ACTIVATION=*) dm_activation=${line#DM_ACTIVATION=} ;;
 		esac
 	done
+	if [ "$scanned" -eq 0 ]; then
+		mount_existing
+	fi
 	handle_event
 	exit 1
 }

@@ -20,6 +20,10 @@ cmd="${0##*/}"
 
 case "$cmd" in
 lsblk)
+	if [ ! -f "$state_dir/udevadm_started" ]; then
+		printf 'lsblk ran before udevadm monitor subscribed.\n' >&2
+		exit 99
+	fi
 	if [ -f "$state_dir/lsblk.out" ]; then
 		cat "$state_dir/lsblk.out"
 	fi
@@ -29,13 +33,16 @@ udevadm)
 		printf 'unexpected udevadm args: %s\n' "$*" >&2
 		exit 2
 	fi
+	: >"$state_dir/udevadm_started"
 	if [ -f "$state_dir/udev.out" ]; then
 		cat "$state_dir/udev.out"
 	fi
 	;;
 udisksctl)
 	subcmd="${1:-}"
-	shift || true
+	if [ "$#" -gt 0 ]; then
+		shift
+	fi
 	printf '%s %s\n' "$subcmd" "$*" >>"$state_dir/udisksctl.log"
 	case "$subcmd" in
 	info)
@@ -159,7 +166,7 @@ NAME="/dev/sdc1" RM="0" HOTPLUG="1" FSTYPE="ext4" MOUNTPOINTS=""
 EOF
 
 write_info /dev/sdb1 "Boot USB" true false false filesystem "" 1
-printf 'Mounted /dev/sdb1 at /run/media/phuclee/Boot USB\n' >"$state_dir/mount__dev_sdb1"
+printf 'Mounted /dev/sdb1 at /run/media/phuclee/work at home\n' >"$state_dir/mount__dev_sdb1"
 
 write_info /dev/sdc1 "" true false false filesystem "" 1
 printf 'Mounted /dev/sdc1 at /run/media/phuclee/1234-ABCD\n' >"$state_dir/mount__dev_sdc1"
@@ -193,6 +200,26 @@ printf '1\n' >"$state_dir/mount_rc__dev_sdg1"
 write_info /dev/sdh1 "BrokenUSB" true false false filesystem "" 1
 printf 'Error mounting /dev/sdh1: wrong fs type\n' >"$state_dir/mount__dev_sdh1"
 printf '1\n' >"$state_dir/mount_rc__dev_sdh1"
+
+# /dev/sdm1 has HintIgnore=true; /dev/sdn1 is already mounted in udisksctl info.
+write_info /dev/sdm1 "IgnoredUSB" true true false filesystem "" 1
+write_info /dev/sdn1 "MountedUSB" true false false filesystem "/run/media/phuclee/MountedUSB" 1
+
+# /dev/sdp1 simulates a crafted multiline IdLabel trying to spoof HintSystem=false.
+cat >"$state_dir/info__dev_sdp1" <<'EOF'
+/org/freedesktop/UDisks2/block_devices/sdp1:
+  org.freedesktop.UDisks2.Block:
+    Device:                     /dev/sdp1
+    HintAuto:                   true
+    HintIgnore:                 false
+    HintSystem:                 true
+    IdLabel:                    Spoof
+HintSystem: false
+    HintSystem:                 false
+    IdUsage:                    filesystem
+  org.freedesktop.UDisks2.Filesystem:
+    MountPoints:
+EOF
 
 cat >"$state_dir/udev.out" <<'EOF'
 monitor will print the received events for:
@@ -266,6 +293,38 @@ UDEV  [13.000000] remove  /devices/virtual/loop0 (block)
 ACTION=remove
 DEVNAME=/dev/loop0
 ID_FS_USAGE=filesystem
+
+UDEV  [14.000000] add     /devices/usb/noauto-udev (block)
+ACTION=add
+DEVNAME=/dev/sdk1
+ID_FS_USAGE=filesystem
+UDISKS_AUTO=0
+
+UDEV  [15.000000] add     /devices/usb/system-udev (block)
+ACTION=add
+DEVNAME=/dev/sdl1
+ID_FS_USAGE=filesystem
+UDISKS_SYSTEM=1
+
+UDEV  [16.000000] add     /devices/usb/hint-ignore (block)
+ACTION=add
+DEVNAME=/dev/sdm1
+ID_FS_USAGE=filesystem
+
+UDEV  [17.000000] add     /devices/usb/already-mounted (block)
+ACTION=add
+DEVNAME=/dev/sdn1
+ID_FS_USAGE=filesystem
+
+UDEV  [18.000000] add     /devices/usb/never-ready (block)
+ACTION=add
+DEVNAME=/dev/sdo1
+ID_FS_USAGE=filesystem
+
+UDEV  [19.000000] add     /devices/usb/spoof-label (block)
+ACTION=add
+DEVNAME=/dev/sdp1
+ID_FS_USAGE=filesystem
 EOF
 
 run_automount 1
@@ -279,15 +338,18 @@ expected_mounts='/dev/sdb1
 /dev/sdh1'
 [ "$(cat "$state_dir/mounted.log")" = "$expected_mounts" ]
 
-# UDISKS_IGNORE=1 and ID_FS_USAGE=crypto must not even invoke udisksctl.
-if grep -qE '/dev/sd[ij]1' "$state_dir/udisksctl.log"; then
+# UDISKS_IGNORE=1, ID_FS_USAGE=crypto, UDISKS_AUTO=0, and UDISKS_SYSTEM=1 must not invoke udisksctl.
+if grep -qE '/dev/sd[ijkl]1' "$state_dir/udisksctl.log"; then
 	printf 'Ignored udev event unexpectedly invoked udisksctl.\n' >&2
 	cat "$state_dir/udisksctl.log" >&2
 	exit 1
 fi
 
+# Retry exhaustion must try AUTOMOUNT_RETRY_COUNT times and give up cleanly.
+[ "$(cat "$state_dir/info_count__dev_sdo1")" = 3 ]
+
 cat >"$state_dir/expected_notifications" <<'EOF'
-notify-send|-a|automount|-i|drive-removable-media|-u|normal|--|Mounted Boot USB|/run/media/phuclee/Boot USB
+notify-send|-a|automount|-i|drive-removable-media|-u|normal|--|Mounted Boot USB|/run/media/phuclee/work at home
 notify-send|-a|automount|-i|drive-removable-media|-u|normal|--|Mounted sdc1|/run/media/phuclee/1234-ABCD
 notify-send|-a|automount|-i|drive-removable-media|-u|normal|--|Mounted -My $(id) USB|/run/media/phuclee/-My $(id) USB
 notify-send|-a|automount|-i|drive-removable-media|-u|normal|--|Mounted SD_CARD|/run/media/phuclee/SD_CARD

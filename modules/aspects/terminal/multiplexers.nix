@@ -21,7 +21,10 @@
             meta.mainProgram = name;
             text = ''
               #!${dash}
-              export PATH="''${PATH:+$PATH:}${lib.makeBinPath extraPath}"
+              if [ "''${PATH+set}" = set ]; then
+                export TMUX_SCRIPT_ORIG_PATH="$PATH"
+              fi
+              export PATH="${lib.makeBinPath extraPath}''${PATH:+:$PATH}"
               export TMUX_SCRIPT_SELF="$0"
               exec ${dash} ${script} "$@"
             '';
@@ -33,7 +36,6 @@
             pkgs.coreutils
             pkgs.fzf
             pkgs.gawk
-            pkgs.gnused
           ]
           ++ lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.wl-clipboard
         );
@@ -42,10 +44,10 @@
             config.programs.tmux.package
             pkgs.coreutils
             pkgs.fzf
-            pkgs.gnused
           ]
           ++ lib.optional config.programs.zoxide.enable pkgs.zoxide
           ++ lib.optional config.programs.fd.enable pkgs.fd
+          ++ lib.optional (!config.programs.fd.enable) pkgs.findutils
           ++ lib.optional config.programs.eza.enable pkgs.eza
         );
       in
@@ -119,8 +121,8 @@
               bind - split-window -v -c "#{pane_current_path}"
               bind c new-window -c "#{pane_current_path}"
               bind r source-file ${config.xdg.configHome}/tmux/tmux.conf \; display-message "tmux config reloaded"
-              bind Tab display-popup -E -w 80% -h 70% -T " extrakto " "${lib.getExe tmuxExtrakto} pick #{pane_id}"
-              bind s display-popup -E -w 80% -h 70% -T " sesh " "${lib.getExe seshBin} pick --popup"
+              bind Tab run-shell -b "${lib.getExe config.programs.tmux.package} display-popup -c '#{client_name}' -E -w 80% -h 70% -T ' extrakto ' ${lib.getExe tmuxExtrakto} pick '#{pane_id}'"
+              bind s display-popup -E -w 80% -h 70% -T " sesh " ${lib.getExe seshBin} pick --popup
 
               bind -T copy-mode-vi v send-keys -X begin-selection
               bind -T copy-mode-vi C-v send-keys -X rectangle-toggle

@@ -59,7 +59,7 @@
                 "AUTOMOUNT_NOTIFY=${if notify then "1" else "0"}"
               ];
               Restart = "on-failure";
-              RestartSec = 2;
+              RestartSec = 3;
             };
 
             Install.WantedBy = [ "graphical-session.target" ];

@@ -10,57 +10,92 @@ tmux_icon="${esc}[36m${esc}[0m"
 dir_icon="${esc}[34m${esc}[0m"
 
 shell_quote() {
-	printf "'"
-	printf '%s' "$1" | sed "s/'/'\\\\''/g"
-	printf "'"
+	q_val=$1
+	q_out="'"
+	while :; do
+		case "$q_val" in
+		*"'"*)
+			q_out="${q_out}${q_val%%"'"*}'\\''"
+			q_val=${q_val#*"'"}
+			;;
+		*)
+			q_out="${q_out}${q_val}'"
+			break
+			;;
+		esac
+	done
 }
 
 display_path() {
-	dir=$1
-	while [ "$dir" != / ] && [ "${dir%/}" != "$dir" ]; do
-		dir=${dir%/}
+	dp_dir=$1
+	while [ "$dp_dir" != / ] && [ "${dp_dir%/}" != "$dp_dir" ]; do
+		dp_dir=${dp_dir%/}
 	done
 	if [ -n "${HOME:-}" ]; then
-		if [ "$dir" = "$HOME" ]; then
-			printf '~\n'
+		if [ "$dp_dir" = "$HOME" ]; then
+			display_out='~'
 			return
-		elif [ "${dir#"$HOME"/}" != "$dir" ]; then
-			printf '%s/%s\n' '~' "${dir#"$HOME"/}"
+		elif [ "${dp_dir#"$HOME"/}" != "$dp_dir" ]; then
+			display_out='~'"/${dp_dir#"$HOME"/}"
 			return
 		fi
 	fi
-	printf '%s\n' "$dir"
+	display_out=$dp_dir
 }
 
 session_name_for_dir() {
-	rel=$(display_path "$1")
-	case "$rel" in
+	display_path "$1"
+	sn_rel=$display_out
+	case "$sn_rel" in
 	*/*/*)
-		base=${rel##*/}
-		parent=${rel%/*}
-		parent=${parent##*/}
-		name="$parent/$base"
+		sn_base=${sn_rel##*/}
+		sn_parent=${sn_rel%/*}
+		sn_parent=${sn_parent##*/}
+		sn_name="$sn_parent/$sn_base"
 		;;
 	*)
-		name=$rel
+		sn_name=$sn_rel
 		;;
 	esac
 
 	while :; do
-		case "$name" in
-		*.*) name="${name%%.*}_${name#*.}" ;;
-		*:*) name="${name%%:*}_${name#*:}" ;;
+		case "$sn_name" in
+		*.*) sn_name="${sn_name%%.*}_${sn_name#*.}" ;;
+		*:*) sn_name="${sn_name%%:*}_${sn_name#*:}" ;;
 		*) break ;;
 		esac
 	done
-	printf '%s\n' "$name"
+	session_out=$sn_name
+}
+
+run_clean_tmux() {
+	tmux_bin=$(command -v tmux)
+	if [ "${TMUX_SCRIPT_ORIG_PATH+set}" = set ]; then
+		env -u TMUX_SCRIPT_SELF -u TMUX_SCRIPT_ORIG_PATH PATH="$TMUX_SCRIPT_ORIG_PATH" "$tmux_bin" "$@"
+	else
+		env -u TMUX_SCRIPT_SELF "$tmux_bin" "$@"
+	fi
+}
+
+exec_clean_tmux() {
+	tmux_bin=$(command -v tmux)
+	if [ "${TMUX_SCRIPT_ORIG_PATH+set}" = set ]; then
+		exec env -u TMUX_SCRIPT_SELF -u TMUX_SCRIPT_ORIG_PATH PATH="$TMUX_SCRIPT_ORIG_PATH" "$tmux_bin" "$@"
+	else
+		exec env -u TMUX_SCRIPT_SELF "$tmux_bin" "$@"
+	fi
 }
 
 list_tmux() {
-	raw=$(tmux list-sessions -F "#{session_last_attached}${tab}#{session_name}" 2>/dev/null) || return 0
+	raw=$(tmux list-sessions -F '#{?session_last_attached,#{session_last_attached},0}:#{session_name}' 2>/dev/null) || return 0
 	[ -n "$raw" ] || return 0
-	sorted=$(printf '%s\n' "$raw" | sort -rn)
-	while IFS="$tab" read -r _ts name; do
+	sorted=$(printf '%s\n' "$raw" | sort -t : -k1,1rn)
+	while IFS= read -r line; do
+		case "$line" in
+		*:*) ;;
+		*) continue ;;
+		esac
+		name=${line#*:}
 		[ -n "$name" ] || continue
 		printf 'tmux%s%s  %s%s%s\n' "$tab" "$tmux_icon" "$name" "$tab" "$name"
 	done <<EOF
@@ -75,12 +110,15 @@ list_zoxide() {
 	while IFS= read -r dir; do
 		[ -d "$dir" ] || continue
 		if [ -n "$skip_sessions" ]; then
-			sname=$(session_name_for_dir "$dir")
+			session_name_for_dir "$dir"
 			case "$nl$skip_sessions$nl" in
-			*"$nl$sname$nl"*) continue ;;
+			*"$nl$session_out$nl"*) continue ;;
 			esac
+			label=$display_out
+		else
+			display_path "$dir"
+			label=$display_out
 		fi
-		label=$(display_path "$dir")
 		printf 'dir%s%s  %s%s%s\n' "$tab" "$dir_icon" "$label" "$tab" "$dir"
 	done <<EOF
 $dirs
@@ -90,17 +128,17 @@ EOF
 list_find() {
 	root=${HOME:-.}
 	if command -v fd >/dev/null 2>&1; then
-		dirs=$(fd -H -d 2 -t d -E .Trash -E .git . "$root" 2>/dev/null) || return 0
+		dirs=$(fd -H -d 2 -t d -E .Trash -E .git . "$root" 2>/dev/null) || true
 	else
-		dirs=$(find "$root" -maxdepth 2 -type d 2>/dev/null) || return 0
+		dirs=$(find "$root" -maxdepth 2 -type d 2>/dev/null) || true
 	fi
 	[ -n "$dirs" ] || return 0
 	while IFS= read -r dir; do
 		[ -d "$dir" ] || continue
 		dir=${dir%/}
 		[ -n "$dir" ] || dir=/
-		label=$(display_path "$dir")
-		printf 'dir%s%s  %s%s%s\n' "$tab" "$dir_icon" "$label" "$tab" "$dir"
+		display_path "$dir"
+		printf 'dir%s%s  %s%s%s\n' "$tab" "$dir_icon" "$display_out" "$tab" "$dir"
 	done <<EOF
 $dirs
 EOF
@@ -134,13 +172,13 @@ preview_entry() {
 	target=$2
 	case "$kind" in
 	tmux)
-		tmux capture-pane -ep -t "=$target" 2>/dev/null || true
+		tmux capture-pane -ep -t "=$target:" 2>/dev/null || true
 		;;
 	dir)
 		if command -v eza >/dev/null 2>&1; then
-			eza --all --git --icons --color=always "$target" 2>/dev/null || true
+			eza --all --git --icons --color=always -- "$target" 2>/dev/null || true
 		else
-			ls -la "$target" 2>/dev/null || true
+			ls -la -- "$target" 2>/dev/null || true
 		fi
 		;;
 	esac
@@ -169,13 +207,13 @@ connect_target() {
 	[ -n "$target" ] || return 0
 
 	if [ -z "$kind" ]; then
-		case "$target" in
-		"~") target=${HOME:-~} ;;
-		"~"/*) target="${HOME:-~}/${target#"~"/}" ;;
-		esac
 		if tmux has-session -t "=$target" 2>/dev/null; then
 			kind=tmux
 		else
+			case "$target" in
+			"~") target=${HOME:-~} ;;
+			"~"/*) target="${HOME:-~}/${target#"~"/}" ;;
+			esac
 			kind=dir
 		fi
 	fi
@@ -187,32 +225,34 @@ connect_target() {
 			printf 'sesh: directory not found: %s\n' "$target" >&2
 			exit 1
 		}
-		name=$(session_name_for_dir "$target")
+		target=$(cd -- "$target" && pwd -P)
+		session_name_for_dir "$target"
+		name=$session_out
 		if ! tmux has-session -t "=$name" 2>/dev/null; then
-			tmux new-session -ds "$name" -c "$target"
+			run_clean_tmux new-session -ds "$name" -c "$target"
 		fi
 		if command -v zoxide >/dev/null 2>&1; then
-			zoxide add "$target" >/dev/null 2>&1 || true
+			zoxide add -- "$target" >/dev/null 2>&1 || true
 		fi
 	fi
 
 	if [ -n "${TMUX:-}" ]; then
 		tmux switch-client -t "=$name"
 	else
-		exec tmux attach-session -t "=$name"
+		exec_clean_tmux attach-session -t "=$name"
 	fi
 }
 
 pick_session() {
-	popup_flag=""
-	if [ "${1:-}" = --popup ]; then
-		popup_flag="--height=100%"
+	popup_mode=${1:-}
+	shell_quote "$self"
+	self_q=$q_out
+	set --
+	if [ "$popup_mode" = --popup ]; then
+		set -- --height=100%
 	fi
-	self_q=$(shell_quote "$self")
 	selected=$(
-		# shellcheck disable=SC2086
-		list_mode all | fzf \
-			$popup_flag \
+		list_mode all | SHELL=/bin/sh fzf "$@" \
 			--delimiter="$tab" \
 			--with-nth=2 \
 			--no-sort \
@@ -239,7 +279,9 @@ EOF
 
 case "${1:-pick}" in
 pick)
-	shift || true
+	if [ "$#" -gt 0 ]; then
+		shift
+	fi
 	pick_session "${1:-}"
 	;;
 list)

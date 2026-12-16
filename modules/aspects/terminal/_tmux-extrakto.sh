@@ -4,9 +4,20 @@ set -eu
 self=${TMUX_SCRIPT_SELF:-$0}
 
 shell_quote() {
-	printf "'"
-	printf '%s' "$1" | sed "s/'/'\\\\''/g"
-	printf "'"
+	q_val=$1
+	q_out="'"
+	while :; do
+		case "$q_val" in
+		*"'"*)
+			q_out="${q_out}${q_val%%"'"*}'\\''"
+			q_val=${q_val#*"'"}
+			;;
+		*)
+			q_out="${q_out}${q_val}'"
+			break
+			;;
+		esac
+	done
 }
 
 extract_mode() {
@@ -62,7 +73,7 @@ extract_mode() {
 				}
 			}
 		}
-	' "$file"
+	' <"$file"
 }
 
 copy_text() {
@@ -70,23 +81,34 @@ copy_text() {
 	if command -v pbcopy >/dev/null 2>&1; then
 		printf '%s' "$1" | pbcopy
 	elif [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null 2>&1; then
-		printf '%s' "$1" | wl-copy
+		(
+			trap '' HUP
+			printf '%s' "$1" | wl-copy >/dev/null 2>&1
+		)
 	fi
 }
 
 pick_pane() {
 	pane_id=$1
 	tmp_dir=$(mktemp -d)
-	trap 'rm -rf "$tmp_dir"' EXIT
+	cleanup() {
+		rm -rf "$tmp_dir"
+	}
+	trap cleanup EXIT
+	trap 'cleanup; exit 129' HUP
+	trap 'cleanup; exit 130' INT
+	trap 'cleanup; exit 143' TERM
 	capture="$tmp_dir/pane.txt"
 
 	tmux capture-pane -J -p -t "$pane_id" -S -2000 >"$capture"
 
-	self_q=$(shell_quote "$self")
-	capture_q=$(shell_quote "$capture")
+	shell_quote "$self"
+	self_q=$q_out
+	shell_quote "$capture"
+	capture_q=$q_out
 
 	out=$(
-		extract_mode tokens "$capture" | fzf \
+		extract_mode tokens "$capture" | SHELL=/bin/sh fzf \
 			--height=100% \
 			--no-sort \
 			--prompt='tokens> ' \
@@ -97,8 +119,12 @@ pick_pane() {
 			--bind="ctrl-l:change-prompt(lines> )+reload($self_q extract lines $capture_q)"
 	) || exit 0
 
-	key=$(printf '%s\n' "$out" | sed -n '1p')
-	sel=$(printf '%s\n' "$out" | sed -n '2p')
+	{
+		IFS= read -r key || key=""
+		IFS= read -r sel || sel=""
+	} <<EOF
+$out
+EOF
 	[ -n "$sel" ] || exit 0
 
 	if [ "$key" = tab ]; then

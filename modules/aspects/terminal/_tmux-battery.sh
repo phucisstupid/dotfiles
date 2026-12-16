@@ -7,27 +7,53 @@ pct=""
 status=unknown
 
 read_linux() {
-	sysfs=${TMUX_BATTERY_SYSFS:-/sys/class/power_supply}
 	total=0
 	count=0
 	status=unknown
 
-	for bat in "$sysfs"/BAT*; do
+	for bat in "$sysfs"/*; do
+		[ -r "$bat/type" ] || continue
+		type=""
+		IFS= read -r type <"$bat/type" || true
+		[ "$type" = Battery ] || continue
+
+		if [ -r "$bat/scope" ]; then
+			scope=""
+			IFS= read -r scope <"$bat/scope" || true
+			[ "$scope" != Device ] || continue
+		fi
+
 		[ -r "$bat/capacity" ] || continue
-		IFS= read -r cap <"$bat/capacity" || continue
+		cap=""
+		IFS= read -r cap <"$bat/capacity" || true
 		case "$cap" in
 		"" | *[!0-9]*) continue ;;
 		esac
+		cap=${cap#"${cap%%[!0]*}"}
+		cap=${cap:-0}
 		total=$((total + cap))
 		count=$((count + 1))
 
 		if [ -r "$bat/status" ]; then
-			IFS= read -r st <"$bat/status" || st=""
+			st=""
+			IFS= read -r st <"$bat/status" || true
 			case "$st" in
 			Charging) status=charging ;;
-			Full) [ "$status" != charging ] && status=charged ;;
-			"Not charging") [ "$status" != charging ] && [ "$status" != charged ] && status=attached ;;
-			Discharging) [ "$status" = unknown ] && status=discharging ;;
+			Full)
+				if [ "$status" != charging ]; then
+					status=charged
+				fi
+				;;
+			"Not charging")
+				if [ "$status" != charging ] && [ "$status" != charged ]; then
+					status=attached
+				fi
+				;;
+			Discharging)
+				if [ "$status" = unknown ]; then
+					status=discharging
+				fi
+				;;
 			esac
 		fi
 	done
@@ -41,18 +67,20 @@ read_darwin() {
 	while IFS= read -r line; do
 		case "$line" in
 		*"%;"*)
-			before_pct=${line%%%;*}
+			before_pct=${line%%"%;"*}
 			pct=${before_pct##*"$tab"}
 			pct=${pct##* }
 			case "$pct" in
 			"" | *[!0-9]*) return 1 ;;
 			esac
-			rest=${line#*%;}
+			pct=${pct#"${pct%%[!0]*}"}
+			pct=${pct:-0}
+			rest=${line#*"%;"}
 			rest=${rest#"${rest%%[![:space:]]*}"}
 			case "$rest" in
 			charging* | "finishing charge"*) status=charging ;;
 			charged*) status=charged ;;
-			"AC attached"*) status=attached ;;
+			"AC attached"* | "not charging"*) status=attached ;;
 			discharging*) status=discharging ;;
 			*) status=unknown ;;
 			esac
@@ -65,7 +93,8 @@ EOF
 	return 1
 }
 
-if [ -n "${TMUX_BATTERY_SYSFS:-}" ] || [ -d /sys/class/power_supply ]; then
+sysfs=${TMUX_BATTERY_SYSFS-/sys/class/power_supply}
+if [ -n "$sysfs" ] && [ -d "$sysfs" ]; then
 	read_linux || exit 0
 elif command -v pmset >/dev/null 2>&1; then
 	read_darwin || exit 0

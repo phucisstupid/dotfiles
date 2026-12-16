@@ -1,10 +1,6 @@
 { inputs, ... }:
 let
-  shIncludes = [
-    "dotfiles"
-    "modules/**/_*.sh"
-    "tests/*.sh"
-  ];
+  shIncludes = [ "dotfiles" ];
 in
 {
   flake-file.inputs.treefmt-nix = {
