@@ -21,78 +21,113 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
-      - name: Test dotfiles launcher
-        run: |
-          sh -n ./dotfiles
-          ./dotfiles --help
-          sh tests/dotfiles-host.sh
-
-      - uses: DeterminateSystems/nix-installer-action@v23
-      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
         with:
           use-flakehub: false
 
       - name: Build Linux flake checks
         run: |
-          nix build --no-link --no-write-lock-file \
-            .#checks.x86_64-linux.treefmt \
-            .#checks.x86_64-linux.check-flake-file \
-            .#checks.x86_64-linux.dotfiles-launcher \
-            .#checks.x86_64-linux.nixos-lg-gram-smoke
+          check_names=$(
+            nix eval --raw --no-write-lock-file .#checks.x86_64-linux \
+              --apply 'checks: builtins.concatStringsSep "\n" (builtins.attrNames checks)'
+          )
+          checks=()
+          while IFS= read -r check; do
+            [ -n "$check" ] || continue
+            checks+=(".#checks.x86_64-linux.${check}")
+          done <<< "$check_names"
+          [ "${#checks[@]}" -gt 0 ]
+          nix build --no-link --no-write-lock-file "${checks[@]}"
 
   check-darwin:
     if: github.event_name != 'schedule'
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
-      - name: Test dotfiles launcher
-        run: |
-          sh -n ./dotfiles
-          ./dotfiles --help
-          sh tests/dotfiles-host.sh
-
-      - uses: DeterminateSystems/nix-installer-action@v23
-      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
         with:
           use-flakehub: false
 
       - name: Check flake and build Darwin checks
         run: |
           nix flake show --no-write-lock-file
-          nix build --no-link --no-write-lock-file \
-            .#checks.aarch64-darwin.treefmt \
-            .#checks.aarch64-darwin.check-flake-file \
-            .#checks.aarch64-darwin.dotfiles-launcher
+          check_names=$(
+            nix eval --raw --no-write-lock-file .#checks.aarch64-darwin \
+              --apply 'checks: builtins.concatStringsSep "\n" (builtins.attrNames checks)'
+          )
+          checks=()
+          while IFS= read -r check; do
+            [ -n "$check" ] || continue
+            checks+=(".#checks.aarch64-darwin.${check}")
+          done <<< "$check_names"
+          [ "${#checks[@]}" -gt 0 ]
+          nix build --no-link --no-write-lock-file "${checks[@]}"
 
-      - name: Evaluate MacBook-Air Darwin configuration
-        run: nix eval --raw --no-write-lock-file .#darwinConfigurations.MacBook-Air.system.drvPath
+      - name: Evaluate Darwin configurations
+        run: |
+          nix eval --json --no-write-lock-file .#darwinConfigurations \
+            --apply 'builtins.mapAttrs (_: cfg: cfg.system.drvPath)'
 
   update-flake:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
-      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+        with:
+          use-flakehub: false
 
-      - name: Update and verify flake.lock
+      - name: Update flake.lock
+        id: update
         run: |
           nix flake update
-          if ! git diff --quiet flake.lock; then
-            nix build --no-link --no-write-lock-file \
-              .#checks.x86_64-linux.treefmt \
-              .#checks.x86_64-linux.check-flake-file \
-              .#checks.x86_64-linux.dotfiles-launcher \
-              .#checks.x86_64-linux.nixos-lg-gram-smoke
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add flake.lock
-            git commit -m "chore: update flake.lock"
-            git pull --rebase origin "$GITHUB_REF_NAME"
-            git push
+          if git diff --quiet flake.lock; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Verify Linux flake checks
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          check_names=$(
+            nix eval --raw --no-write-lock-file .#checks.x86_64-linux \
+              --apply 'checks: builtins.concatStringsSep "\n" (builtins.attrNames checks)'
+          )
+          checks=()
+          while IFS= read -r check; do
+            [ -n "$check" ] || continue
+            checks+=(".#checks.x86_64-linux.${check}")
+          done <<< "$check_names"
+          [ "${#checks[@]}" -gt 0 ]
+          nix build --no-link --no-write-lock-file "${checks[@]}"
+
+      - name: Verify Darwin evaluation
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          nix eval --json --no-write-lock-file .#darwinConfigurations \
+            --apply 'builtins.mapAttrs (_: cfg: cfg.system.drvPath)'
+          nix eval --json --no-write-lock-file .#checks.aarch64-darwin \
+            --apply 'builtins.mapAttrs (_: drv: drv.drvPath)'
+
+      - name: Open flake.lock update pull request
+        if: steps.update.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          branch: chore/update-flake-lock
+          delete-branch: true
+          commit-message: "chore: update flake.lock"
+          title: "chore: update flake.lock"
+          body: |
+            Automated `flake.lock` update verified against Linux flake checks and Darwin evaluation.
+          add-paths: flake.lock

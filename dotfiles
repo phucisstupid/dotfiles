@@ -12,12 +12,15 @@ Commands:
   fmt              Format and lint repository files
   gc               Garbage collect old generations and store paths
   write-flake      Regenerate flake.nix
-  facter           Generate facter.json for the current host (Linux only)
-  install-nix      Install Nix with flakes enabled (macOS only)
+  facter           Generate facter.json in the local NixOS flake (Linux only)
+  install-nix      Install Determinate Nix (macOS only)
 
 Options:
   -h, --help       Show this help message
-  -H, --host HOST  Target host for build, switch, update, and facter (defaults to current short hostname)'
+  -H, --host HOST  Target host for build, switch, update, and facter (defaults to current short hostname)
+
+Environment:
+  DOTFILES_LOCAL_FLAKE  Override the local NixOS flake directory (default: ~/.config/<host>-nixos or XDG_CONFIG_HOME/<host>-nixos)'
 }
 
 action="${1:-}"
@@ -28,11 +31,52 @@ help | -h | --help)
 	;;
 esac
 
+caller_pwd=$PWD
+if [ -n "${DOTFILES_LOCAL_FLAKE:-}" ]; then
+	case "$DOTFILES_LOCAL_FLAKE" in
+	/*) ;;
+	*) DOTFILES_LOCAL_FLAKE="$caller_pwd/$DOTFILES_LOCAL_FLAKE" ;;
+	esac
+fi
+
 script_path=$(readlink -f -- "$0")
 cd "${script_path%/*}/"
 
 export NIX_CONFIG="extra-experimental-features = nix-command flakes${NIX_CONFIG:+
 $NIX_CONFIG}"
+
+validate_host() {
+	target_host="$1"
+	host_dir="modules/hosts/$target_host"
+	if [ -z "$target_host" ] || [ "$target_host" != "${target_host##*/}" ] || [ "$target_host" = . ] || [ "$target_host" = .. ] || [ ! -d "$host_dir" ]; then
+		printf '%s\n' "Unknown host '$target_host'." >&2
+		return 1
+	fi
+}
+
+local_flake_dir() {
+	target_host="$1"
+	if [ -n "${DOTFILES_LOCAL_FLAKE:-}" ]; then
+		dir="$DOTFILES_LOCAL_FLAKE"
+	else
+		dir="${XDG_CONFIG_HOME:-${HOME:?}/.config}/${target_host}-nixos"
+	fi
+	if [ "$dir" != / ]; then
+		dir="${dir%/}"
+	fi
+	printf '%s\n' "$dir"
+}
+
+require_local_flake() {
+	target_host="$1"
+	dir=$(local_flake_dir "$target_host")
+	if [ ! -f "$dir/flake.nix" ]; then
+		printf '%s\n' "Missing local hardware flake at $dir/flake.nix." \
+			"Create it following docs/lg-gram.md (or set DOTFILES_LOCAL_FLAKE)." >&2
+		return 1
+	fi
+	printf '%s\n' "$dir"
+}
 
 generate_facter_report() (
 	report="$1"
@@ -46,39 +90,28 @@ generate_facter_report() (
 	if command -v nixos-facter >/dev/null 2>&1; then
 		sudo nixos-facter
 	else
-		sudo nix --extra-experimental-features "nix-command flakes" run nixpkgs#nixos-facter
+		sudo nix --extra-experimental-features "nix-command flakes" run --inputs-from . nixpkgs#nixos-facter
 	fi >"$temp_report"
 	mv -f "$temp_report" "$report"
 )
 
-stage_facter_report() {
-	target_host="$1"
-	host_dir="modules/hosts/$target_host"
-	if [ "$target_host" != "${target_host##*/}" ] || [ "$target_host" = . ] || [ "$target_host" = .. ] || [ ! -d "$host_dir" ]; then
-		printf '%s\n' "Unknown host '$target_host'." >&2
-		return 1
-	fi
-	report="$host_dir/facter.json"
-	if [ "${2:-}" = --refresh ] || [ ! -f "$report" ] || [ ! -r "$report" ]; then
-		generate_facter_report "$report"
-	fi
-	git add "$report"
-}
-
 do_facter() {
 	if [ "$(uname)" = "Darwin" ]; then
-		printf '%s\n' "facter is only supported on Linux."
-		return
+		printf '%s\n' "facter is only supported on Linux." >&2
+		return 1
 	fi
 	host="${1:-$(hostname -s)}"
-	stage_facter_report "$host" --refresh
+	validate_host "$host"
+	local_flake=$(local_flake_dir "$host")
+	mkdir -p "$local_flake"
+	generate_facter_report "$local_flake/facter.json"
 }
 
 run_nh() {
 	if command -v nh >/dev/null 2>&1; then
 		nh "$@"
 	else
-		nix run nixpkgs#nh -- "$@"
+		nix run --inputs-from . nixpkgs#nh -- "$@"
 	fi
 }
 
@@ -105,37 +138,97 @@ do_nh_action() {
 	if [ -z "$host" ]; then
 		host=$(hostname -s)
 	fi
-	platform=darwin
-	if [ "$(uname)" != "Darwin" ]; then
-		platform=os
-		stage_facter_report "$host"
+	validate_host "$host"
+	if [ "$(uname)" = "Darwin" ]; then
+		run_nh darwin "$subcmd" . -H "$host" "$@"
+	else
+		local_flake=$(require_local_flake "$host")
+		report="$local_flake/facter.json"
+		if [ ! -f "$report" ] || [ ! -r "$report" ]; then
+			generate_facter_report "$report"
+		fi
+		run_nh os "$subcmd" "path:$local_flake" -H "$host" --override-input dotfiles . "$@"
 	fi
-
-	run_nh "$platform" "$subcmd" . -H "$host" "$@"
 	if [ "$subcmd" = switch ]; then
 		install_launcher
 	fi
 }
 
+do_update() {
+	host="$1"
+	shift
+	if [ -z "$host" ]; then
+		host=$(hostname -s)
+	fi
+	validate_host "$host"
+	local_flake=""
+	if [ "$(uname)" != "Darwin" ]; then
+		local_flake=$(require_local_flake "$host")
+	fi
+	branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+	if [ "$branch" != main ]; then
+		printf '%s\n' "Refusing to update from '${branch:-detached HEAD}'; switch to 'main' first." >&2
+		return 1
+	fi
+	status=$(git status --porcelain)
+	if [ -n "$status" ]; then
+		printf '%s\n' "Working tree is not clean; commit or stash changes before running update." >&2
+		return 1
+	fi
+	git pull --ff-only
+	if [ -n "$local_flake" ]; then
+		nix flake update dotfiles --flake "path:$local_flake"
+	fi
+	do_nh_action switch "$host" "$@"
+}
+
 do_check() {
-	sh -n ./dotfiles
-	sh tests/dotfiles-host.sh
 	os=$(uname)
 	arch=$(uname -m)
 	case "$os:$arch" in
 	Darwin:arm64 | Darwin:aarch64) system=aarch64-darwin ;;
-	Darwin:x86_64) system=x86_64-darwin ;;
 	Linux:x86_64) system=x86_64-linux ;;
-	Linux:aarch64 | Linux:arm64) system=aarch64-linux ;;
-	*) system=$(nix eval --impure --raw --expr 'builtins.currentSystem') ;;
+	*)
+		printf '%s\n' "Unsupported system '$os/$arch'; flake checks are defined for aarch64-darwin and x86_64-linux." >&2
+		return 1
+		;;
 	esac
-	nix build --no-link --no-write-lock-file \
-		".#checks.${system}.treefmt" \
-		".#checks.${system}.check-flake-file"
-	if [ "$os" = "Darwin" ]; then
-		nix eval --no-write-lock-file .#darwinConfigurations.MacBook-Air.system.drvPath
+	sh -n ./dotfiles
+	sh tests/dotfiles-host.sh
+	check_names=$(
+		nix eval --raw --no-write-lock-file ".#checks.${system}" \
+			--apply 'checks: builtins.concatStringsSep "\n" (builtins.attrNames checks)'
+	)
+	set --
+	while IFS= read -r check; do
+		[ -n "$check" ] || continue
+		set -- "$@" ".#checks.${system}.${check}"
+	done <<-EOF
+		$check_names
+	EOF
+	if [ "$#" -eq 0 ]; then
+		printf '%s\n' "No flake checks defined for '${system}'." >&2
+		return 1
 	fi
+	nix build --no-link --no-write-lock-file "$@"
 }
+
+do_install_nix() (
+	if [ "$(uname)" != "Darwin" ]; then
+		printf '%s\n' "install-nix is only supported on macOS." >&2
+		exit 1
+	fi
+	if command -v nix >/dev/null 2>&1; then
+		printf '%s\n' "Nix is already installed."
+		exit 0
+	fi
+	printf '%s\n' "Installing Determinate Nix (required by MacBook-Air nix.enable = false)..."
+	tmp_dir="${TMPDIR:-/tmp}"
+	installer=$(mktemp "${tmp_dir%/}/determinate-nix-installer.XXXXXX")
+	trap 'rm -f "$installer"' EXIT
+	curl --proto '=https' --tlsv1.2 -sSfL https://install.determinate.systems/nix -o "$installer"
+	sh "$installer" install
+)
 
 case "$action" in
 build | switch | update | facter)
@@ -188,9 +281,7 @@ build | switch | update | facter)
 		do_nh_action switch "$host" "$@"
 		;;
 	update)
-		git checkout main
-		git pull --ff-only
-		do_nh_action switch "$host" "$@"
+		do_update "$host" "$@"
 		;;
 	esac
 	;;
@@ -231,14 +322,7 @@ install-nix)
 		usage >&2
 		exit 1
 	fi
-	if [ "$(uname)" != "Darwin" ]; then
-		printf '%s\n' "install-nix is only supported on macOS."
-	elif command -v nix >/dev/null 2>&1; then
-		printf '%s\n' "Nix is already installed."
-	else
-		printf '%s\n' "Installing Nix..."
-		curl -sSfL https://artifacts.nixos.org/nix-installer | sh -s -- install --enable-flakes
-	fi
+	do_install_nix
 	;;
 *)
 	usage >&2
