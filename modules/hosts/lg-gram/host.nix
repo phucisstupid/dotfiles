@@ -100,10 +100,7 @@
             settings.General.Experimental = true;
           };
 
-          zramSwap = {
-            enable = true;
-            memoryPercent = 50;
-          };
+          zramSwap.enable = true;
         };
     };
   };
