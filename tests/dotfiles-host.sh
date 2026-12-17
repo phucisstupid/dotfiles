@@ -14,7 +14,23 @@ mkdir -p \
 	"$stub_dir" \
 	"$test_dir/modules/hosts/local-host" \
 	"$test_dir/modules/hosts/selected-host"
-cp "$(dirname "$0")/../dotfiles" "$dotfiles"
+shell_bin=${DOTFILES_SHELL:-$(command -v sh)}
+if [ -n "${DOTFILES_SHELL:-}" ]; then
+	{
+		printf '#!%s\n' "$DOTFILES_SHELL"
+		sed '1d' "$(dirname "$0")/../dotfiles"
+	} >"$dotfiles"
+	chmod +x "$dotfiles"
+else
+	cp "$(dirname "$0")/../dotfiles" "$dotfiles"
+fi
+
+cat >"$test_dir/run_signal.sh" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$$" >"$1"
+shift
+exec "$@"
+EOF
 
 for flag in help -h --help; do
 	PATH="$test_dir/no-tools" "$dotfiles" "$flag" >/dev/null
@@ -26,6 +42,10 @@ case "${0##*/}" in
 uname) printf '%s\n' "${DOTFILES_TEST_PLATFORM:-Darwin}" ;;
 hostname) printf '%s\n' local-host ;;
 sudo)
+  if [ -n "${DOTFILES_TEST_SIGNAL_PID_FILE:-}" ] && [ -f "$DOTFILES_TEST_SIGNAL_PID_FILE" ]; then
+    kill -TERM "$(cat "$DOTFILES_TEST_SIGNAL_PID_FILE")"
+    exit 143
+  fi
   if [ "${1:-}" = installer ]; then
     printf '%s %s\n' "${0##*/}" "$*"
     exit 0
@@ -58,6 +78,10 @@ curl)
   printf '%s %s\n' "${0##*/}" "$*"
   while [ "$1" != -o ]; do shift; done
   printf '%s\n' 'fake-pkg' >"$2"
+  if [ -n "${DOTFILES_TEST_SIGNAL_PID_FILE:-}" ] && [ -f "$DOTFILES_TEST_SIGNAL_PID_FILE" ]; then
+    kill -TERM "$(cat "$DOTFILES_TEST_SIGNAL_PID_FILE")"
+    exit 143
+  fi
   ;;
 nh | nix)
   [ "$PWD" = "$DOTFILES_TEST_REPO" ] || exit 1
@@ -162,6 +186,18 @@ fi
 set -- "$report".*
 [ ! -e "$1" ]
 
+# SIGTERM during facter must clean up the temp report without modifying the existing report.
+signal_pid="$test_dir/signal.pid"
+rc=0
+DOTFILES_TEST_PLATFORM=Linux DOTFILES_TEST_SIGNAL_PID_FILE="$signal_pid" \
+	"$shell_bin" "$test_dir/run_signal.sh" "$signal_pid" "$dotfiles" facter --host selected-host >"$test_dir/stdout" 2>"$test_dir/stderr" || rc=$?
+rm -f "$signal_pid"
+[ "$rc" -eq 143 ]
+[ ! -s "$test_dir/stdout" ]
+[ "$(cat "$report")" = '{"new":true}' ]
+set -- "$report".*
+[ ! -e "$1" ]
+
 # A readable report is sufficient for building in a read-only directory.
 chmod 0555 "$xdg_flake"
 [ "$(DOTFILES_LOCAL_FLAKE="$xdg_flake" DOTFILES_TEST_PLATFORM=Linux "$dotfiles" build -H selected-host)" = "nh os build path:$xdg_flake -H selected-host --override-input dotfiles ." ]
@@ -196,6 +232,19 @@ for signature in wrong-signer unsigned error; do
 	set -- "$install_tmp"/determinate-nix.*
 	[ ! -e "$1" ]
 done
+
+# SIGTERM during install-nix must clean up the temp directory and never run the installer.
+rc=0
+TMPDIR="$install_tmp" DOTFILES_TEST_SIGNAL_PID_FILE="$signal_pid" \
+	"$shell_bin" "$test_dir/run_signal.sh" "$signal_pid" "$dotfiles" install-nix >"$test_dir/stdout" 2>"$test_dir/stderr" || rc=$?
+rm -f "$signal_pid"
+[ "$rc" -eq 143 ]
+if grep -qF 'sudo installer' "$test_dir/stdout"; then
+	printf '%s\n' 'Installer ran after SIGTERM during download.' >&2
+	exit 1
+fi
+set -- "$install_tmp"/determinate-nix.*
+[ ! -e "$1" ]
 ln -s stub "$stub_dir/nix"
 
 DOTFILES_TEST_BRANCH=feature expect_error "Refusing to update from 'feature'" update
