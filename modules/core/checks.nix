@@ -63,6 +63,8 @@ in
           touch "$out"
         '';
         dotfiles-launcher = pkgs.runCommand "dotfiles-launcher-check" { } ''
+          ${dash} -n ${launcherSrc}/dotfiles
+          DOTFILES_SHELL=${dash} ${dash} ${launcherSrc}/tests/dotfiles-host.sh
           sh -n ${launcherSrc}/dotfiles
           sh ${launcherSrc}/tests/dotfiles-host.sh
           touch "$out"

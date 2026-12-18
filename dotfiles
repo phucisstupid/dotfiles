@@ -38,22 +38,29 @@ cd "${script_path%/*}/"
 export NIX_CONFIG="extra-experimental-features = nix-command flakes${NIX_CONFIG:+
 $NIX_CONFIG}"
 
-generate_facter_report() (
-	report="$1"
-	if [ -d "$report" ]; then
-		printf '%s is a directory.\n' "$report" >&2
-		exit 1
+generate_facter_report() {
+	target_report="$1"
+	if [ -d "$target_report" ]; then
+		printf '%s is a directory.\n' "$target_report" >&2
+		return 1
 	fi
-	temp_report=$(mktemp "$report.XXXXXX")
-	trap 'rm -f "$temp_report"' EXIT
+	temp_report=$(mktemp "$target_report.XXXXXX")
+	cleanup_facter_report() {
+		rm -f "$temp_report"
+	}
+	trap cleanup_facter_report EXIT
+	trap 'cleanup_facter_report; exit 129' HUP
+	trap 'cleanup_facter_report; exit 130' INT
+	trap 'cleanup_facter_report; exit 143' TERM
 	# Keep the report caller-owned and replace it only after a successful scan.
 	if command -v nixos-facter >/dev/null 2>&1; then
 		sudo nixos-facter
 	else
 		sudo nix --extra-experimental-features "nix-command flakes" run --inputs-from . nixpkgs#nixos-facter
 	fi >"$temp_report"
-	mv -f "$temp_report" "$report"
-)
+	mv -f "$temp_report" "$target_report"
+	trap - EXIT HUP INT TERM
+}
 
 run_nh() {
 	if command -v nh >/dev/null 2>&1; then
@@ -153,19 +160,25 @@ run_host_action() {
 	fi
 }
 
-do_install_nix() (
+do_install_nix() {
 	if [ "$(uname)" != "Darwin" ]; then
 		printf '%s\n' "install-nix is only supported on macOS." >&2
-		exit 1
+		return 1
 	fi
 	if command -v nix >/dev/null 2>&1; then
 		printf '%s\n' "Nix is already installed."
-		exit 0
+		return 0
 	fi
 	printf '%s\n' "Installing Determinate Nix (required by MacBook-Air nix.enable = false)..."
 	tmp_base="${TMPDIR:-/tmp}"
 	tmp_dir=$(mktemp -d "${tmp_base%/}/determinate-nix.XXXXXX")
-	trap 'rm -rf "$tmp_dir"' EXIT
+	cleanup_install_nix() {
+		rm -rf "$tmp_dir"
+	}
+	trap cleanup_install_nix EXIT
+	trap 'cleanup_install_nix; exit 129' HUP
+	trap 'cleanup_install_nix; exit 130' INT
+	trap 'cleanup_install_nix; exit 143' TERM
 	pkg="$tmp_dir/Determinate.pkg"
 	curl --proto '=https' --tlsv1.2 -sSfL \
 		https://install.determinate.systems/determinate-pkg/stable/Universal -o "$pkg"
@@ -173,10 +186,14 @@ do_install_nix() (
 	if ! printf '%s\n' "$sig" | grep -qF "Notarization: trusted by the Apple notary service" ||
 		! printf '%s\n' "$sig" | grep -qF "Developer ID Installer: Determinate Systems, Inc. (X3JQ4VPJZ6)"; then
 		printf '%s\n' "Determinate.pkg failed signature/notarization verification." >&2
-		exit 1
+		cleanup_install_nix
+		trap - EXIT HUP INT TERM
+		return 1
 	fi
 	sudo installer -pkg "$pkg" -target /
-)
+	cleanup_install_nix
+	trap - EXIT HUP INT TERM
+}
 
 case "$action" in
 build | switch | update | facter)
