@@ -78,7 +78,6 @@ in
               };
               git_branch.style = "bold mauve";
               git_metrics.disabled = false;
-              direnv.disabled = false;
               battery.display = [ { threshold = 30; } ];
             };
           };
