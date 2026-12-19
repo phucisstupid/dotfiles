@@ -28,7 +28,7 @@
             # Formatters and linters
             markdown-toc
             markdownlint-cli2
-		      prettier
+		    prettier
             nixfmt
             shfmt
             statix
