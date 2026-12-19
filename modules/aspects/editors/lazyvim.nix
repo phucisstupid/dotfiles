@@ -6,12 +6,37 @@
   };
 
   den.aspects.editor.lazyvim.homeManager =
-    { lib, options, ... }:
+    {
+      lib,
+      options,
+      pkgs,
+      ...
+    }:
     {
       config = {
         programs.neovim = {
           enable = true;
           viAlias = true;
+          extraPackages = with pkgs; [
+            # LSP servers
+            lua-language-server
+            marksman
+            nil
+            pyright
+            ruff
+
+            # Formatters and linters
+            markdown-toc
+            markdownlint-cli2
+		      prettier
+            nixfmt
+            shfmt
+            statix
+            stylua
+
+            # Treesitter parser CLI (otherwise installed via Mason)
+            tree-sitter
+          ];
         };
 
         xdg.configFile = {
@@ -89,6 +114,13 @@
               opts = {
                 colorscheme = "catppuccin-nvim",
               },
+            }
+          '';
+
+          "nvim/lua/plugins/mason.lua".text = ''
+            return {
+              { "mason-org/mason.nvim", enabled = false },
+              { "mason-org/mason-lspconfig.nvim", enabled = false },
             }
           '';
         };
