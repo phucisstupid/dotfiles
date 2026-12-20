@@ -34,7 +34,6 @@
       "phucisstupid/tap/nocaps"
       "phucisstupid/tap/wink"
       "protonvpn"
-      "t3-code"
     ];
   };
 }
