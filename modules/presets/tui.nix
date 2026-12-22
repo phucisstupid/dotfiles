@@ -8,7 +8,6 @@
     cli.lazygit
     cli.eza
     cli.zoxide
-    cli.atuin
     cli.delta
     cli.difftastic
     cli.yazi
