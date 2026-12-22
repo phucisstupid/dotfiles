@@ -13,6 +13,5 @@
     })
     terminal.default.ghostty
     browser.default.helium
-    app.spotifast
   ];
 }
