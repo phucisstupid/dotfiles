@@ -83,14 +83,15 @@ curl)
     exit 143
   fi
   ;;
-nh | nix)
+mo | nh | nix)
+  if [ "${0##*/}" = nh ] && [ "${DOTFILES_TEST_NH_FAIL:-}" = 1 ]; then exit 1; fi
   [ "$PWD" = "$DOTFILES_TEST_REPO" ] || exit 1
   printf '%s %s\n' "${0##*/}" "$*"
   ;;
 esac
 EOF
 chmod +x "$stub_dir/stub"
-for command in uname hostname sudo nixos-facter git nh nix curl pkgutil; do
+for command in uname hostname sudo nixos-facter git nh mo nix curl pkgutil; do
 	ln -s stub "$stub_dir/$command"
 done
 for command in cat chmod dirname grep ln mkdir mktemp mv readlink rm; do
@@ -129,7 +130,8 @@ output=$(
 		dotfiles switch -H selected-host
 )
 [ "$output" = 'nix run --inputs-from . nixpkgs#nh -- darwin switch . -H selected-host' ]
-[ "$("$dotfiles" gc --dry)" = 'nix run --inputs-from . nixpkgs#nh -- clean all --keep 5 --keep-since 7d --keep-one --dry' ]
+[ "$("$dotfiles" clean --dry)" = 'nix run --inputs-from . nixpkgs#nh -- clean all --keep 5 --keep-since 7d --keep-one --dry
+mo clean --dry-run' ]
 ln -s stub "$stub_dir/nh"
 
 # Darwin update requires clean main and switches directly.
@@ -273,10 +275,26 @@ done
 [ "$("$dotfiles" fmt -- --fail-on-change)" = 'nix fmt --no-write-lock-file -- --fail-on-change' ]
 [ "$("$dotfiles" fmt --fail-on-change)" = 'nix fmt --no-write-lock-file -- --fail-on-change' ]
 
-[ "$("$dotfiles" gc)" = 'nh clean all --keep 5 --keep-since 7d --keep-one' ]
-[ "$("$dotfiles" gc --dry)" = 'nh clean all --keep 5 --keep-since 7d --keep-one --dry' ]
-[ "$("$dotfiles" gc -- --dry)" = 'nh clean all --keep 5 --keep-since 7d --keep-one --dry' ]
-[ "$("$dotfiles" gc --keep 3)" = 'nh clean all --keep 5 --keep-since 7d --keep-one --keep 3' ]
+# Mole runs only after successful Nix cleanup on macOS.
+clean_cmd='nh clean all --keep 5 --keep-since 7d --keep-one'
+[ "$("$dotfiles" clean)" = "$clean_cmd
+mo clean" ]
+[ "$("$dotfiles" clean --keep 3)" = "$clean_cmd --keep 3
+mo clean" ]
+for flag in --dry -n -vn; do
+	[ "$("$dotfiles" clean "$flag")" = "$clean_cmd $flag
+mo clean --dry-run" ]
+done
+[ "$("$dotfiles" clean -- --dry)" = "$clean_cmd --dry
+mo clean --dry-run" ]
+[ "$("$dotfiles" clean --help)" = "$clean_cmd --help" ]
+[ "$("$dotfiles" clean -h)" = "$clean_cmd -h" ]
+[ "$(DOTFILES_TEST_PLATFORM=Linux "$dotfiles" clean)" = "$clean_cmd" ]
+if output=$(DOTFILES_TEST_NH_FAIL=1 "$dotfiles" clean); then
+	exit 1
+fi
+[ -z "$output" ]
+expect_error "Usage:" gc
 
 [ "$("$dotfiles" write-flake)" = 'nix run .#write-flake' ]
 for action in write-flake check install-nix; do

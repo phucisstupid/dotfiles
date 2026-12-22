@@ -10,7 +10,7 @@ Commands:
   update           Pull latest changes on main and switch
   check            Build all flake checks for the current system
   fmt              Format and lint repository files
-  gc               Garbage collect old generations and store paths
+  clean            Clean Nix generations and store paths, then run mo clean on macOS
   write-flake      Regenerate flake.nix
   facter           Generate facter.json in the local NixOS flake (Linux only)
   install-nix      Install Determinate Nix from the signed macOS .pkg (macOS only)
@@ -255,12 +255,29 @@ fmt)
 		nix fmt --no-write-lock-file
 	fi
 	;;
-gc)
+clean)
 	shift
 	if [ "${1:-}" = -- ]; then
 		shift
 	fi
 	run_nh clean all --keep 5 --keep-since 7d --keep-one "$@"
+	if [ "$(uname)" = Darwin ]; then
+		mole_mode=clean
+		for arg; do
+			case "$arg" in
+			--help) exit 0 ;;
+			--dry) mole_mode=preview ;;
+			--*) continue ;;
+			-*h*) exit 0 ;;
+			-*n*) mole_mode=preview ;;
+			esac
+		done
+		if [ "$mole_mode" = preview ]; then
+			mo clean --dry-run
+		else
+			mo clean
+		fi
+	fi
 	;;
 write-flake)
 	if [ "$#" -gt 1 ]; then
