@@ -4,12 +4,12 @@
     cli.git
     cli.gh
     cli.nh
+    cli.mole
     cli.fzf
     cli.lazygit
     cli.eza
     cli.zoxide
     cli.delta
-    cli.difftastic
     cli.yazi
     cli.bat
     cli.btop

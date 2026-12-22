@@ -24,7 +24,7 @@ Run these from the repository root with Nix flakes enabled.
 - `./dotfiles write-flake` regenerates `flake.nix`. Change `flake-file.inputs` in the owning module first and commit the resulting flake and any related lockfile changes.
 - `./dotfiles build` (or `nh darwin build . -H MacBook-Air`) builds the configuration without activating it and shows the package diff. Linux commands use `DOTFILES_LOCAL_FLAKE` or `${XDG_CONFIG_HOME:-$HOME/.config}/<hostname>-nixos`.
 - `./dotfiles switch` applies the configuration for the current short hostname. `./dotfiles update` requires a clean `main` checkout, fast-forwards it, refreshes the Linux hardware flake’s `dotfiles` input when applicable, and switches.
-- `./dotfiles check` runs the launcher tests, formatting, and host evaluation with IFD disabled. `./dotfiles gc` keeps recent generations (`--keep 5 --keep-since 7d --keep-one`).
+- `./dotfiles check` runs the launcher tests, formatting, and host evaluation with IFD disabled. `./dotfiles clean` keeps recent generations (`--keep 5 --keep-since 7d --keep-one`).
 
 ## Coding Style
 
