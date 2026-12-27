@@ -86,7 +86,3 @@ Use `-H <hostname>` to select a different host for `build`, `switch`, `update` o
 For `build`, `switch`, `update` and `clean`, use `-- <args>` to pass extra flags to `nh`. The `fmt` command passes its arguments to `nix fmt`.
 
 Cleanup uses `--keep 5 --keep-since 7d --keep-one` for Nix generations. On macOS, it also runs `mo clean` and `mo optimize` after Nix cleanup succeeds.
-
-## Screenshots
-
-![macos](https://github.com/user-attachments/assets/8399116d-52ee-459c-babe-5082771559be)
