@@ -100,7 +100,7 @@ Format and lint repository files (`nixfmt`, `deadnix`, `statix`, `shfmt`, `shell
 dotfiles fmt
 ```
 
-Clean old generations and store paths (defaults to `--keep 5 --keep-since 7d --keep-one`). On macOS, this also runs `mo clean` after Nix cleanup succeeds. Preview both steps with `dotfiles clean --dry` before deleting files.
+Clean old generations and store paths (defaults to `--keep 5 --keep-since 7d --keep-one`). On macOS, this also runs `mo clean` followed by `mo optimize` after Nix cleanup succeeds. Preview all three steps with `dotfiles clean --dry` before deleting files.
 
 ```sh
 dotfiles clean

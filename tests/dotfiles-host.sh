@@ -131,7 +131,8 @@ output=$(
 )
 [ "$output" = 'nix run --inputs-from . nixpkgs#nh -- darwin switch . -H selected-host' ]
 [ "$("$dotfiles" clean --dry)" = 'nix run --inputs-from . nixpkgs#nh -- clean all --keep 5 --keep-since 7d --keep-one --dry
-mo clean --dry-run' ]
+mo clean --dry-run
+mo optimize --dry-run' ]
 ln -s stub "$stub_dir/nh"
 
 # Darwin update requires clean main and switches directly.
@@ -278,15 +279,19 @@ done
 # Mole runs only after successful Nix cleanup on macOS.
 clean_cmd='nh clean all --keep 5 --keep-since 7d --keep-one'
 [ "$("$dotfiles" clean)" = "$clean_cmd
-mo clean" ]
+mo clean
+mo optimize" ]
 [ "$("$dotfiles" clean --keep 3)" = "$clean_cmd --keep 3
-mo clean" ]
+mo clean
+mo optimize" ]
 for flag in --dry -n -vn; do
 	[ "$("$dotfiles" clean "$flag")" = "$clean_cmd $flag
-mo clean --dry-run" ]
+mo clean --dry-run
+mo optimize --dry-run" ]
 done
 [ "$("$dotfiles" clean -- --dry)" = "$clean_cmd --dry
-mo clean --dry-run" ]
+mo clean --dry-run
+mo optimize --dry-run" ]
 [ "$("$dotfiles" clean --help)" = "$clean_cmd --help" ]
 [ "$("$dotfiles" clean -h)" = "$clean_cmd -h" ]
 [ "$(DOTFILES_TEST_PLATFORM=Linux "$dotfiles" clean)" = "$clean_cmd" ]
