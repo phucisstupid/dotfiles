@@ -81,7 +81,9 @@ Run `./dotfiles` from the repo, or use `dotfiles` once it’s on your `PATH`.
 | `dotfiles write-flake` | Regenerate `flake.nix` after editing a module’s `flake-file.inputs`. |
 | `dotfiles facter` | Generate or refresh the Linux hardware report in the local flake. Keep it out of Git. |
 
-Use `-H <hostname>` to select a different host for `build`, `switch`, `update` or `facter`. On Linux, these commands use `$XDG_CONFIG_HOME/<host>-nixos` (usually `~/.config/<host>-nixos`). Set `DOTFILES_LOCAL_FLAKE` to override that path. Use `-- <args>` to pass extra flags to `nh`.
+Use `-H <hostname>` to select a different host for `build`, `switch`, `update` or `facter`. On Linux, these commands use `$XDG_CONFIG_HOME/<host>-nixos` (usually `~/.config/<host>-nixos`). Set `DOTFILES_LOCAL_FLAKE` to override that path.
+
+For `build`, `switch`, `update` and `clean`, use `-- <args>` to pass extra flags to `nh`. The `fmt` command passes its arguments to `nix fmt`.
 
 Cleanup uses `--keep 5 --keep-since 7d --keep-one` for Nix generations. On macOS, it also runs `mo clean` and `mo optimize` after Nix cleanup succeeds.
 
