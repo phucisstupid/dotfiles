@@ -59,27 +59,23 @@ in
           };
         };
 
-        programs = {
-          carapace.enable = true;
-
-          starship = {
-            enable = true;
-            enableTransience = true;
-            presets = [ "nerd-font-symbols" ];
-            settings = {
-              character = {
-                success_symbol = "[❯](green)";
-                error_symbol = "[✗](red)";
-                vimcmd_symbol = "[❮](subtext1)";
-              };
-              directory = {
-                truncation_length = 4;
-                style = "bold lavender";
-              };
-              git_branch.style = "bold mauve";
-              git_metrics.disabled = false;
-              battery.display = [ { threshold = 30; } ];
+        programs.starship = {
+          enable = true;
+          enableTransience = true;
+          presets = [ "nerd-font-symbols" ];
+          settings = {
+            character = {
+              success_symbol = "[❯](green)";
+              error_symbol = "[✗](red)";
+              vimcmd_symbol = "[❮](subtext1)";
             };
+            directory = {
+              truncation_length = 4;
+              style = "bold lavender";
+            };
+            git_branch.style = "bold mauve";
+            git_metrics.disabled = false;
+            battery.display = [ { threshold = 30; } ];
           };
         };
       };
@@ -89,11 +85,10 @@ in
       {
         programs.zsh = {
           enable = true;
+          defaultKeymap = "viins";
           autocd = true;
           autosuggestion.enable = true;
-          defaultKeymap = "viins";
           syntaxHighlighting.enable = true;
-          plugins = [ { inherit (pkgs.zsh-fzf-tab) name src; } ];
         };
       }
     );
