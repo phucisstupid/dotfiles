@@ -78,7 +78,6 @@ Run `./dotfiles` from the repo, or use `dotfiles` once it’s on your `PATH`.
 | `dotfiles check` | Run the script tests and formatting checks, then evaluate the host for the current platform with import from derivation disabled. |
 | `dotfiles fmt` | Format and lint Nix, shell scripts and GitHub workflows. |
 | `dotfiles clean --dry` | Preview cleanup before running `dotfiles clean`. |
-| `dotfiles write-flake` | Regenerate `flake.nix` after editing a module’s `flake-file.inputs`. |
 | `dotfiles facter` | Generate or refresh the Linux hardware report in the local flake. Keep it out of Git. |
 
 Use `-H <hostname>` to select a different host for `build`, `switch`, `update` or `facter`. On Linux, these commands use `$XDG_CONFIG_HOME/<host>-nixos` (usually `~/.config/<host>-nixos`). Set `DOTFILES_LOCAL_FLAKE` to override that path.

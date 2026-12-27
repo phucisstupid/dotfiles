@@ -301,8 +301,8 @@ fi
 [ -z "$output" ]
 expect_error "Usage:" gc
 
-[ "$("$dotfiles" write-flake)" = 'nix run .#write-flake' ]
-for action in write-flake check install-nix; do
+expect_error "Usage:" write-flake
+for action in check install-nix; do
 	expect_error "Usage:" "$action" --extra
 done
 expect_error "Usage:" facter -H selected-host -- --extra
