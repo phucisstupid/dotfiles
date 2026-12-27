@@ -6,12 +6,6 @@ nl='
 '
 mounted=""
 
-strip_ws() {
-	val=$1
-	val=${val#"${val%%[![:space:]]*}"}
-	val=${val%"${val##*[![:space:]]}"}
-}
-
 notify() {
 	[ "${AUTOMOUNT_NOTIFY:-0}" = 1 ] || return 0
 	command -v notify-send >/dev/null 2>&1 || return 0
@@ -66,56 +60,26 @@ check_device() {
 	mount_points=""
 	dev_label=""
 
-	while IFS= read -r info_line; do
-		case "$info_line" in
-		"  org.freedesktop.UDisks2."*:)
-			strip_ws "$info_line"
-			iface=${val%:}
-			if [ "$iface" = org.freedesktop.UDisks2.Filesystem ]; then
-				has_fs=1
-			fi
+	# read splits on whitespace and keeps the rest of a label or path intact.
+	while read -r field value; do
+		case "$field" in
+		org.freedesktop.UDisks2.*:)
+			iface=${field##*.}
+			if [ "$iface" = Filesystem: ]; then has_fs=1; fi
+			continue
 			;;
-		"    HintAuto:"*)
-			if [ "$iface" = org.freedesktop.UDisks2.Block ] && [ -z "$hint_auto" ]; then
-				strip_ws "${info_line#"    HintAuto:"}"
-				hint_auto=$val
-			fi
-			;;
-		"    HintIgnore:"*)
-			if [ "$iface" = org.freedesktop.UDisks2.Block ] && [ -z "$hint_ignore" ]; then
-				strip_ws "${info_line#"    HintIgnore:"}"
-				hint_ignore=$val
-			fi
-			;;
-		"    HintSystem:"*)
-			if [ "$iface" = org.freedesktop.UDisks2.Block ] && [ -z "$hint_system" ]; then
-				strip_ws "${info_line#"    HintSystem:"}"
-				hint_system=$val
-			fi
-			;;
-		"    IdLabel:"*)
-			if [ "$iface" = org.freedesktop.UDisks2.Block ]; then
-				strip_ws "${info_line#"    IdLabel:"}"
-				dev_label=$val
-			fi
-			;;
-		"    IdUsage:"*)
-			if [ "$iface" = org.freedesktop.UDisks2.Block ]; then
-				strip_ws "${info_line#"    IdUsage:"}"
-				id_usage=$val
-			fi
-			;;
-		"    MountPoints:"*)
-			if [ "$iface" = org.freedesktop.UDisks2.Filesystem ]; then
-				strip_ws "${info_line#"    MountPoints:"}"
-				mount_points=$val
-			fi
-			;;
+		esac
+		case "$iface$field" in
+		Block:HintAuto:) hint_auto=${hint_auto:-$value} ;;
+		Block:HintIgnore:) hint_ignore=${hint_ignore:-$value} ;;
+		Block:HintSystem:) hint_system=${hint_system:-$value} ;;
+		Block:IdUsage:) id_usage=$value ;;
+		Block:IdLabel:) dev_label=$value ;;
+		Filesystem:MountPoints:) mount_points=$value ;;
 		esac
 	done <<EOF
 $info
 EOF
-
 	if [ "$hint_auto" != true ] || [ "$hint_ignore" != false ] || [ "$hint_system" != false ]; then
 		return 1
 	fi

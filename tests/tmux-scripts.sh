@@ -118,6 +118,11 @@ wl-copy)
 fzf)
 	printf 'SHELL=%s\n' "${SHELL-<unset>}" >"$state_dir/fzf_shell.out"
 	printf '%s\n' "$@" >"$state_dir/fzf_args.out"
+	# Expand one reload command in fzf's child shell without running the helper.
+	reload=$(sed -n 's/^--bind=ctrl-[pt]:.*+reload(\(.*\))$/\1/p' "$state_dir/fzf_args.out")
+	if [ -n "$reload" ]; then
+		"$SHELL" -c "set -- $reload; printf '%s\n' \"\$@\"" >"$state_dir/reload.args"
+	fi
 	cat >"$state_dir/fzf.in"
 	if [ -f "$state_dir/fzf.signal" ]; then
 		kill -TERM "$(cat "$state_dir/fzf.signal")"
@@ -164,7 +169,7 @@ chmod +x "$stub_dir/stub"
 for command in pmset tmux pbcopy wl-copy fzf zoxide fd find eza; do
 	ln -s stub "$stub_dir/$command"
 done
-for command in awk cat env ls mktemp rm sed sort; do
+for command in awk cat cut ls mktemp rm sed sort; do
 	ln -s "$(command -v "$command")" "$stub_dir/$command"
 done
 
@@ -273,14 +278,14 @@ SHELL=/usr/bin/fish TMUX_SCRIPT_SELF="/tmp/a'b\\" \
 [ "$(cat "$state_dir/tmux_buffer.out")" = 'https://example.com/foo/bar?a=1' ]
 [ "$(cat "$state_dir/clip.out")" = 'https://example.com/foo/bar?a=1' ]
 [ "$(cat "$state_dir/fzf_shell.out")" = 'SHELL=/bin/sh' ]
-grep -qF "reload('/tmp/a'\''b\\' extract paths " "$state_dir/fzf_args.out"
-quoted_cmd=$(sed -n 's/^--bind=ctrl-p:change-prompt(paths> )+reload(\(.*\))$/\1/p' "$state_dir/fzf_args.out")
-[ "$(/bin/sh -c "set -- $quoted_cmd; printf '%s|%s|%s' \"\$1\" \"\$2\" \"\$3\"")" = "/tmp/a'b\\|extract|paths" ]
-capture_path=$(/bin/sh -c "set -- $quoted_cmd; printf '%s' \"\$4\"")
+[ "$(sed -n '1p' "$state_dir/reload.args")" = "/tmp/a'b\\" ]
+[ "$(sed -n '2,3p' "$state_dir/reload.args")" = 'extract
+paths' ]
+capture_path=$(sed -n '4p' "$state_dir/reload.args")
 [ -n "$capture_path" ]
-[ ! -e "${capture_path%/pane.txt}" ]
+[ ! -e "$capture_path" ]
 
-# SIGTERM during fzf must clean up temp dir under dash.
+# SIGTERM during fzf must remove the capture file under dash.
 cat >"$test_dir/run_signal.sh" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$$" >"$1/fzf.signal"
@@ -291,10 +296,9 @@ PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" \
 	"$shell_bin" "$test_dir/run_signal.sh" "$state_dir" "$shell_bin" "$extrakto_script" || rc=$?
 rm -f "$state_dir/fzf.signal"
 [ "$rc" -eq 143 ]
-sig_cmd=$(sed -n 's/^--bind=ctrl-p:change-prompt(paths> )+reload(\(.*\))$/\1/p' "$state_dir/fzf_args.out")
-sig_capture=$(/bin/sh -c "set -- $sig_cmd; printf '%s' \"\$4\"")
+sig_capture=$(sed -n '4p' "$state_dir/reload.args")
 [ -n "$sig_capture" ]
-[ ! -e "${sig_capture%/pane.txt}" ]
+[ ! -e "$sig_capture" ]
 
 # Wayland wl-copy fallback when pbcopy is absent.
 rm -f "$state_dir/wl_clip.out"
@@ -325,22 +329,15 @@ printf '%s\n%s\n%s\n%s\n' \
 	"$fake_home/does-not-exist" >"$state_dir/zoxide.out"
 
 list_out=$(HOME="$fake_home" PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$sesh_script" list all)
-first_target=$(printf '%s\n' "$list_out" | sed -n '1p' | awk -F '\t' '{ print $1 ":" $3 }')
-second_target=$(printf '%s\n' "$list_out" | sed -n '2p' | awk -F '\t' '{ print $1 ":" $3 }')
-third_target=$(printf '%s\n' "$list_out" | sed -n '3p' | awk -F '\t' '{ print $1 ":" $3 }')
-fourth_target=$(printf '%s\n' "$list_out" | sed -n '4p' | awk -F '\t' '{ print $1 ":" $3 }')
-fifth_target=$(printf '%s\n' "$list_out" | sed -n '5p' | awk -F '\t' '{ print $1 ":" $3 }')
-sixth_target=$(printf '%s\n' "$list_out" | sed -n '6p' | awk -F '\t' '{ print $1 ":" $3 }')
-seventh_target=$(printf '%s\n' "$list_out" | sed -n '7p' | awk -F '\t' '{ print $1 ":" $3 }')
-
-[ "$first_target" = 'tmux:~/dotfiles' ]
-[ "$second_target" = 'tmux:my session' ]
-[ "$third_target" = 'tmux:older' ]
-[ "$fourth_target" = 'tmux:~/ghost' ]
-[ "$fifth_target" = 'tmux:detached' ]
-[ "$sixth_target" = "dir:$fake_home/work/my app" ]
-[ "$seventh_target" = "dir:$fake_home/.config/nvim" ]
-[ "$(printf '%s\n' "$list_out" | awk 'END { print NR }')" = 7 ]
+targets=$(printf '%s\n' "$list_out" | awk -F '\t' '{ print $1 ":" $3 }')
+[ "$targets" = "tmux:~/dotfiles
+tmux:my session
+tmux:older
+tmux:~/ghost
+tmux:detached
+dir:$fake_home/work/my app
+dir:$fake_home/.config/nvim" ]
+[ "$(grep -c '^tmux list-sessions ' "$state_dir/tmux.log")" -eq 1 ]
 
 # list find retains partial results even when fd or find exits non-zero (e.g. ~/.Trash permission error).
 printf '%s/\n%s\n' "$fake_home/dotfiles" "$fake_home/work/my app" >"$state_dir/fd.out"
@@ -414,6 +411,9 @@ env -u TMUX SHELL=/usr/bin/fish HOME="$fake_home" PATH="$stub_dir" \
 	"$shell_bin" "$sesh_script"
 [ "$(cat "$state_dir/fzf_shell.out")" = 'SHELL=/bin/sh' ]
 grep -qFx "tmux new-session -ds work/my app -c $fake_home/work/my app" "$state_dir/tmux.log"
+[ "$(cat "$state_dir/reload.args")" = '/nix/store/fake/bin/sesh
+list
+tmux' ]
 grep -qFx 'tmux attach-session -t =work/my app' "$state_dir/tmux.log"
 grep -qFx 'new-session|SELF=<unset>|ORIG=<unset>|PATH=/user/orig/bin' "$state_dir/tmux_env.log"
 grep -qFx 'attach-session|SELF=<unset>|ORIG=<unset>|PATH=/user/orig/bin' "$state_dir/tmux_env.log"
