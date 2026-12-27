@@ -80,18 +80,15 @@ in
         };
       };
 
-    zsh = mkShell (
-      { pkgs, ... }:
-      {
-        programs.zsh = {
-          enable = true;
-          defaultKeymap = "viins";
-          autocd = true;
-          autosuggestion.enable = true;
-          syntaxHighlighting.enable = true;
-        };
-      }
-    );
+    zsh = mkShell {
+      programs.zsh = {
+        enable = true;
+        defaultKeymap = "viins";
+        autocd = true;
+        autosuggestion.enable = true;
+        syntaxHighlighting.enable = true;
+      };
+    };
 
     fish = mkShell {
       programs.fish = {
