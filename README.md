@@ -68,55 +68,22 @@ Apply the configuration for the new host.
 
 ## Usage
 
-On Linux, `build`, `switch`, `update`, and `facter` use `$XDG_CONFIG_HOME/<host>-nixos` (usually `~/.config/<host>-nixos`). Set `DOTFILES_LOCAL_FLAKE` to override this directory.
+Run `./dotfiles` from the repo, or use `dotfiles` once it’s on your `PATH`.
 
-Build the configuration without activating it and inspect the package diff. Pass `-H <hostname>` (or `--host=<hostname>`) if the short hostname differs from the flake output name, and `-- <args>` to forward extra flags to `nh`.
+| Command | What it does |
+| --- | --- |
+| `dotfiles build` | Show the package diff without activating the new configuration. |
+| `dotfiles switch` | Build and apply the configuration for this host. |
+| `dotfiles update` | Fast-forward a clean `main` checkout and switch. On Linux, also refresh the local flake’s `dotfiles` input. |
+| `dotfiles check` | Run the script tests and formatting checks, then evaluate the host for the current platform with import from derivation disabled. |
+| `dotfiles fmt` | Format and lint Nix, shell scripts and GitHub workflows. |
+| `dotfiles clean --dry` | Preview cleanup before running `dotfiles clean`. |
+| `dotfiles write-flake` | Regenerate `flake.nix` after editing a module’s `flake-file.inputs`. |
+| `dotfiles facter` | Generate or refresh the Linux hardware report in the local flake. Keep it out of Git. |
 
-```sh
-dotfiles build
-```
+Use `-H <hostname>` to select a different host for `build`, `switch`, `update` or `facter`. On Linux, these commands use `$XDG_CONFIG_HOME/<host>-nixos` (usually `~/.config/<host>-nixos`). Set `DOTFILES_LOCAL_FLAKE` to override that path. Use `-- <args>` to pass extra flags to `nh`.
 
-Apply the configuration for the current host.
-
-```sh
-dotfiles switch
-```
-
-From a clean `main` checkout, fast-forward the branch and apply it. Linux also refreshes the local flake’s `dotfiles` input.
-
-```sh
-dotfiles update
-```
-
-Run the launcher tests, formatting checks, and host evaluation with import from derivation disabled on `aarch64-darwin` or `x86_64-linux`.
-
-```sh
-dotfiles check
-```
-
-Format and lint repository files (`nixfmt`, `deadnix`, `statix`, `shfmt`, `shellcheck`, `actionlint`).
-
-```sh
-dotfiles fmt
-```
-
-Clean old generations and store paths (defaults to `--keep 5 --keep-since 7d --keep-one`). On macOS, this also runs `mo clean` followed by `mo optimize` after Nix cleanup succeeds. Preview all three steps with `dotfiles clean --dry` before deleting files.
-
-```sh
-dotfiles clean
-```
-
-Regenerate `flake.nix` after editing `flake-file.inputs` in the module that owns the input.
-
-```sh
-dotfiles write-flake
-```
-
-On Linux, generate or refresh `facter.json` inside the local NixOS flake directory without staging it in Git.
-
-```sh
-dotfiles facter
-```
+Cleanup uses `--keep 5 --keep-since 7d --keep-one` for Nix generations. On macOS, it also runs `mo clean` and `mo optimize` after Nix cleanup succeeds.
 
 ## Screenshots
 
