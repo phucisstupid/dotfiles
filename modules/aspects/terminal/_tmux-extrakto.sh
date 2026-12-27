@@ -1,25 +1,6 @@
 #!/bin/sh
 set -eu
 
-self=${TMUX_SCRIPT_SELF:-$0}
-
-shell_quote() {
-	q_val=$1
-	q_out="'"
-	while :; do
-		case "$q_val" in
-		*"'"*)
-			q_out="${q_out}${q_val%%"'"*}'\\''"
-			q_val=${q_val#*"'"}
-			;;
-		*)
-			q_out="${q_out}${q_val}'"
-			break
-			;;
-		esac
-	done
-}
-
 extract_mode() {
 	mode=$1
 	file=$2
@@ -53,16 +34,12 @@ extract_mode() {
 				if (mode == "lines") {
 					gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
 					emit(line)
-				} else if (mode == "paths") {
-					scan_regex(line, url_re)
-					no_urls = line
-					gsub(url_re, " ", no_urls)
-					scan_regex(no_urls, path_re)
 				} else {
 					scan_regex(line, url_re)
 					no_urls = line
 					gsub(url_re, " ", no_urls)
 					scan_regex(no_urls, path_re)
+					if (mode == "paths") continue
 					n = split(no_urls, parts, /[[:space:]]+/)
 					for (j = n; j >= 1; j--) {
 						tok = clean_token(parts[j])
@@ -90,33 +67,25 @@ copy_text() {
 
 pick_pane() {
 	pane_id=$1
-	tmp_dir=$(mktemp -d)
-	cleanup() {
-		rm -rf "$tmp_dir"
-	}
-	trap cleanup EXIT
-	trap 'cleanup; exit 129' HUP
-	trap 'cleanup; exit 130' INT
-	trap 'cleanup; exit 143' TERM
-	capture="$tmp_dir/pane.txt"
-
+	capture=$(mktemp)
+	trap 'rm -f "$capture"' EXIT
+	trap 'exit 129' HUP
+	trap 'exit 130' INT
+	trap 'exit 143' TERM
 	tmux capture-pane -J -p -t "$pane_id" -S -2000 >"$capture"
 
-	shell_quote "$self"
-	self_q=$q_out
-	shell_quote "$capture"
-	capture_q=$q_out
-
+	# Let fzf's shell expand the paths as quoted arguments.
+	# shellcheck disable=SC2016
 	out=$(
-		extract_mode tokens "$capture" | SHELL=/bin/sh fzf \
+		extract_mode tokens "$capture" | TMUX_SCRIPT_SELF="${TMUX_SCRIPT_SELF:-$0}" CAPTURE="$capture" SHELL=/bin/sh fzf \
 			--height=100% \
 			--no-sort \
 			--prompt='tokens> ' \
 			--header='^a tokens  ^p paths/urls  ^l lines  enter copy  tab insert' \
 			--expect=enter,tab \
-			--bind="ctrl-a:change-prompt(tokens> )+reload($self_q extract tokens $capture_q)" \
-			--bind="ctrl-p:change-prompt(paths> )+reload($self_q extract paths $capture_q)" \
-			--bind="ctrl-l:change-prompt(lines> )+reload($self_q extract lines $capture_q)"
+			--bind='ctrl-a:change-prompt(tokens> )+reload("$TMUX_SCRIPT_SELF" extract tokens "$CAPTURE")' \
+			--bind='ctrl-p:change-prompt(paths> )+reload("$TMUX_SCRIPT_SELF" extract paths "$CAPTURE")' \
+			--bind='ctrl-l:change-prompt(lines> )+reload("$TMUX_SCRIPT_SELF" extract lines "$CAPTURE")'
 	) || exit 0
 
 	{
