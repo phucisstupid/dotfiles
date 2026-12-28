@@ -145,6 +145,15 @@
             }
           '';
 
+          "nvim/lua/plugins/lualine.lua".text = ''
+            return {
+              "nvim-lualine/lualine.nvim",
+              opts = function(_, opts)
+                opts.sections.lualine_z = {}
+              end,
+            }
+          '';
+
           "nvim/lua/plugins/mason.lua".text = ''
             return {
               { "mason-org/mason.nvim", enabled = false },

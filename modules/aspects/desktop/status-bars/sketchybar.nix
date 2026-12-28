@@ -9,7 +9,7 @@
     flake = false;
   };
 
-  den.aspects.status-bar.sketchybar.homeManager =
+  den.aspects.status-bar.homeManager =
     { config, pkgs, ... }:
     lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
       home.packages = [ pkgs.sketchybar-app-font ];

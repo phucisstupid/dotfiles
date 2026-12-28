@@ -13,6 +13,20 @@
           (config.catppuccin.enable or false) && (config.catppuccin.tmux.enable or false);
         accentName = config.catppuccin.accent or "mauve";
         accent = "#{@thm_${accentName}}";
+        statusBarEnabled = config.programs.sketchybar.enable || config.programs.ashell.enable;
+        dateTime = lib.optionalString (!statusBarEnabled) "  #[fg=#{@thm_fg}]%a %d %b  %H:%M";
+        statusRight =
+          if catppuccinTmuxEnabled then
+            ''
+              set -g status-right "#[fg=${accent}]#{?pane_in_mode,COPY  ,}#{?client_prefix,PREFIX  ,}#{?window_zoomed_flag,ZOOM  ,}#[fg=#{@thm_overlay_2}]#h${dateTime} "
+            ''
+          else if statusBarEnabled then
+            # Keep tmux's default window offsets and pane title without its clock.
+            ''
+              set -g status-right '#{?window_bigger,[#{window_offset_x}#,#{window_offset_y}] ,}"#{=21:pane_title}"'
+            ''
+          else
+            "set -gu status-right";
         # Piped fzf can appear as its parent shell while it has mouse reporting enabled.
         isShell = "#{m/r:^(fish|zsh|bash|sh|dash)$,#{pane_current_command}}";
         isEditorOrPicker = "#{m/ri:^[.]?(nvim(diff)?|fzf)(-wrapped)?$,#{pane_current_command}}";
@@ -30,7 +44,6 @@
         '';
         tmuxStyle = lib.optionalString catppuccinTmuxEnabled ''
           set -g status-left "#[fg=#{@thm_bg},bg=${accent},bold] #S #[default] "
-          set -g status-right "#[fg=${accent}]#{?pane_in_mode,COPY  ,}#{?client_prefix,PREFIX  ,}#{?window_zoomed_flag,ZOOM  ,}#[fg=#{@thm_overlay_2}]#h  #[fg=#{@thm_fg}]%a %d %b  %H:%M "
           set -g window-status-format "#[fg=#{@thm_overlay_2}] #I:#W "
           set -g window-status-current-format "#[fg=${accent},bold] #I:#W "
 
@@ -117,6 +130,7 @@
               set -g set-titles-string "#h:#W"
 
               ${tmuxStyle}
+              ${statusRight}
               ${neovimNavigation}
 
               bind -N "Split pane left and right" | split-window -h -c "#{pane_current_path}"
