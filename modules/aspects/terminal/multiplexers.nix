@@ -11,6 +11,36 @@
       let
         catppuccinTmuxEnabled =
           (config.catppuccin.enable or false) && (config.catppuccin.tmux.enable or false);
+        accentName = config.catppuccin.accent or "mauve";
+        accent = "#{@thm_${accentName}}";
+        # Piped fzf can appear as its parent shell while it has mouse reporting enabled.
+        isShell = "#{m/r:^(fish|zsh|bash|sh|dash)$,#{pane_current_command}}";
+        isEditorOrPicker = "#{m/ri:^[.]?(nvim(diff)?|fzf)(-wrapped)?$,#{pane_current_command}}";
+        handlesNavigation = "#{||:${isEditorOrPicker},#{&&:${isShell},#{mouse_any_flag}}}";
+        bindPane = key: flag: direction: ''
+          bind -n -N "Focus ${direction} pane" 'C-${key}' if-shell -F '${handlesNavigation}' { send-keys 'C-${key}' } { select-pane -${flag} }
+          bind -T copy-mode-vi -N "Focus ${direction} pane" 'C-${key}' select-pane -${flag}
+        '';
+        neovimNavigation = lib.optionalString config.programs.neovim.enable ''
+          ${bindPane "h" "L" "left"}
+          ${bindPane "j" "D" "lower"}
+          ${bindPane "k" "U" "upper"}
+          ${bindPane "l" "R" "right"}
+          bind -N "Send Ctrl-L to the application" C-l send-keys C-l
+        '';
+        tmuxStyle = lib.optionalString catppuccinTmuxEnabled ''
+          set -g status-left "#[fg=#{@thm_bg},bg=${accent},bold] #S #[default] "
+          set -g status-right "#[fg=${accent}]#{?pane_in_mode,COPY ,}#{?client_prefix,PREFIX ,}#{?window_zoomed_flag,ZOOM ,}#[fg=#{@thm_overlay_2}]#h  #[fg=#{@thm_fg}]%a %d %b  %H:%M "
+          set -g window-status-format "#[fg=#{@thm_overlay_2}] #I:#W "
+          set -g window-status-current-format "#[fg=${accent},bold] #I:#W "
+
+          set -gF pane-border-style "fg=#{@thm_overlay_0}"
+          set -gF pane-active-border-style "fg=${accent}"
+          set -gF message-style "bg=#{@thm_bg},fg=${accent}"
+          set -gF message-command-style "#{message-style}"
+          set -gF mode-style "bg=${accent},fg=#{@thm_bg}"
+          set -gF clock-mode-colour "${accent}"
+        '';
         dash = lib.getExe pkgs.dash;
         mkDashBin =
           name: script: extraPath:
@@ -29,16 +59,11 @@
               exec ${dash} ${script} "$@"
             '';
           };
-        tmuxBattery = "${dash} ${./_tmux-battery.sh}";
-        tmuxExtrakto = mkDashBin "tmux-extrakto" ./_tmux-extrakto.sh (
-          [
-            config.programs.tmux.package
-            pkgs.coreutils
-            pkgs.fzf
-            pkgs.gawk
-          ]
-          ++ lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.wl-clipboard
-        );
+        tmuxKeys = mkDashBin "tmux-keybindings" ./_tmux-keybindings.sh [
+          config.programs.tmux.package
+          pkgs.fzf
+          pkgs.gawk
+        ];
         seshBin = mkDashBin "sesh" ./_sesh.sh (
           [
             config.programs.tmux.package
@@ -68,37 +93,6 @@
             focusEvents = true;
             escapeTime = 0;
             historyLimit = 50000;
-            # Run after catppuccin.tmux so @catppuccin_status_* variables exist
-            # before status-right expands them with -F, and before continuum
-            # appends its auto-save hook to status-right.
-            plugins = lib.mkAfter (
-              with pkgs.tmuxPlugins;
-              [
-                {
-                  plugin = vim-tmux-navigator;
-                  extraConfig = lib.optionalString catppuccinTmuxEnabled ''
-                    set -g status-left ""
-                    set -g status-right "#{E:@catppuccin_status_session}"
-                    set -agF status-right "#{E:@catppuccin_status_battery}"
-                    set -agF status-right "#{E:@catppuccin_status_date_time}"
-                  '';
-                }
-                {
-                  plugin = resurrect;
-                  extraConfig = ''
-                    set -g @resurrect-capture-pane-contents 'on'
-                    set -g @resurrect-strategy-nvim 'session'
-                  '';
-                }
-                {
-                  plugin = continuum;
-                  extraConfig = ''
-                    set -g @continuum-restore 'on'
-                    set -g @continuum-save-interval '15'
-                  '';
-                }
-              ]
-            );
             extraConfig = ''
               set -as terminal-features ",*:RGB:extkeys:usstyle:hyperlinks"
               set -s extended-keys on
@@ -111,18 +105,26 @@
 
               set -g renumber-windows on
               set -g detach-on-destroy off
+              set -g display-time 4000
+
               set -g status-position top
               set -g status-interval 5
-              set -g display-time 4000
-              set -g status-left-length 100
-              set -g status-right-length 100
+              set -g status-left-length 30
+              set -g status-right-length 50
+              set -g window-status-separator ""
+              set -gw automatic-rename-format "#{b:pane_current_path}"
+              set -g set-titles on
+              set -g set-titles-string "#h:#W"
 
-              bind | split-window -h -c "#{pane_current_path}"
-              bind - split-window -v -c "#{pane_current_path}"
-              bind c new-window -c "#{pane_current_path}"
-              bind r source-file ${config.xdg.configHome}/tmux/tmux.conf \; display-message "tmux config reloaded"
-              bind Tab run-shell -b "${lib.getExe config.programs.tmux.package} display-popup -c '#{client_name}' -E -w 80% -h 70% -T ' extrakto ' ${lib.getExe tmuxExtrakto} pick '#{pane_id}'"
-              bind s display-popup -E -w 80% -h 70% -T " sesh " ${lib.getExe seshBin} pick --popup
+              ${tmuxStyle}
+              ${neovimNavigation}
+
+              bind -N "Split pane left and right" | split-window -h -c "#{pane_current_path}"
+              bind -N "Split pane top and bottom" - split-window -v -c "#{pane_current_path}"
+              bind -N "Create a window in the current directory" c new-window -c "#{pane_current_path}"
+              bind -N "Reload tmux configuration" r source-file ${config.xdg.configHome}/tmux/tmux.conf \; display-message "tmux config reloaded"
+              bind -N "Search and run tmux keybindings" ? run-shell -C "display-popup -BE -w 80% -h 70% ${lib.getExe tmuxKeys} ${accentName} #{q:client_name} #{pane_id}"
+              bind -N "Choose a session or directory (sesh)" s display-popup -BE -w 80% -h 70% ${lib.getExe seshBin} pick --popup
 
               bind -T copy-mode-vi v send-keys -X begin-selection
               bind -T copy-mode-vi C-v send-keys -X rectangle-toggle
@@ -132,11 +134,8 @@
         }
         // lib.optionalAttrs (options ? catppuccin.tmux.extraConfig) {
           catppuccin.tmux.extraConfig = ''
-            set -g @catppuccin_window_status_style "rounded"
-            set -g @catppuccin_window_text " #W"
-            set -g @catppuccin_window_current_text " #W"
-            set -g @catppuccin_battery_icon "#{l:#(${tmuxBattery} icon)} "
-            set -g @catppuccin_battery_text " #{l:#(${tmuxBattery} pct)}"
+            set -g @catppuccin_status_background "#{@thm_bg}"
+            set -g @catppuccin_window_status_style "none"
           '';
         };
       };
