@@ -4,6 +4,34 @@ set -eu
 tab=$(printf '\t')
 client=$2
 pane=$3
+
+# Keep tmux in charge of fast prefix chords and repeatable resize keys.
+if [ "${4:-}" = wait ]; then
+	sleep 0.55
+	IFS=' ' read -r current size width height <<EOF
+$(tmux display-message -p -c "$client" -t "$pane" '#{client_key_table} #{pane_width}x#{pane_height} #{client_width} #{client_height}')
+EOF
+	[ "$current" = "$5" ] || exit 0
+	[ "$size" = "$6" ] || exit 0
+	cols=2
+	rows=19
+	if [ "$current" = move ]; then
+		rows=11
+	elif [ "$width" -ge 100 ]; then
+		cols=4
+		rows=11
+	fi
+	if [ "$width" -lt 54 ] || [ "$height" -lt "$rows" ]; then
+		hint='? all shortcuts   hjkl focus   | - split'
+		[ "$current" != move ] || hint='Arrows move   1-4 corners   , menu'
+		exec tmux display-message -c "$client" -d 0 "$hint"
+	fi
+	exec tmux switch-client -c "$client" -T root \; display-popup -BE -c "$client" \
+		-x C -y "$height" -w "$((cols * 23 + 6))" -h "$rows" \
+		"$TMUX_SCRIPT_SELF" "$1" "$client" "$pane" "$current" "$cols"
+fi
+table=${4:-}
+cols=${5:-}
 prefixes=$(tmux display-message -p '#{prefix}#{?#{!=:#{prefix2},None}, or #{prefix2},}')
 
 # Use the palette loaded by tmux even when the popup has no shell integration.
@@ -23,6 +51,67 @@ category_colors() {
 		rgb=$((0x${hex#\#}))
 		printf '\033[38;2;%d;%d;%dm ' "$((rgb >> 16))" "$((rgb >> 8 & 255))" "$((rgb & 255))"
 	done
+}
+
+# The panel shows common chords. Every bound key can still be pressed directly.
+hints() {
+	awk -v colors="$(category_colors)" -v cols="$cols" -v table="$table" '
+		function group(title, a, b, c, d, e, f) {
+			n++
+			line[n, 0] = sprintf("%s%-23s\033[0m", palette[n], title)
+			line[n, 1] = a; line[n, 2] = b; line[n, 3] = c
+			line[n, 4] = d; line[n, 5] = e; line[n, 6] = f
+		}
+		BEGIN {
+			split(colors, palette, " ")
+			if (table == "move") {
+				group("Move", "0 Fill window", "1 Top left", "2 Top right", "3 Bottom left", "4 Bottom right", ", Position menu")
+				group("Move and resize", "M-1 Top left", "M-2 Top right", "M-3 Bottom left", "M-4 Bottom right", "M-Up Top edge", ". Resize menu")
+			} else {
+				group("Panes", "| Split right", "- Split below", "hjkl Focus", "HJKL Resize", "z Zoom", "x Close")
+				group("Windows", "c New", ", Rename", "0-9 Select", "p/n Prev / next", "w Choose", "& Close")
+				group("Sessions", "s Sesh", "$ Rename", "d Detach", "D Choose client", "( Prev client", ") Next client")
+				group("Tools", "[ Copy mode", "] Paste", "= Buffers", "g Move pane →", ": Command", "r Reload config")
+			}
+			for (i = 1; i <= n; i += cols) {
+				if (i > 1) print ""
+				for (r = 0; r <= 6; r++) {
+					for (j = i; j < i + cols; j++) {
+						item = line[j, r]
+						if (!r) printf "%s", item
+						else {
+							pos = index(item, " ")
+							printf "%s\033[1m%-5s\033[0m%-18s", palette[j], substr(item, 1, pos - 1), substr(item, pos + 1)
+						}
+					}
+					print ""
+				}
+			}
+		}' </dev/null
+}
+
+hint_key() {
+	# Use fzf to decode the terminal key, including modifiers, without a query field.
+	keys=$(tmux list-keys -T "$table" -F '#{key_string}' | awk '
+		$0 == "," { next }
+		$0 == "DC" { $0 = "delete" }
+		$0 == "PPage" { $0 = "page-up" }
+		$0 == "BTab" { $0 = "shift-tab" }
+		{
+			sub(/^M-/, "alt-"); sub(/^C-/, "ctrl-"); sub(/^S-/, "shift-")
+			printf "%s%s", sep, $0
+			sep = ","
+		}')
+	title="$prefixes"
+	footer='?  All shortcuts     Esc  Cancel'
+	if [ "$table" = move ]; then
+		title="$title  g"
+		footer='Arrows  Move to edge     Esc  Cancel'
+	fi
+	printf '\n' | FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf "$@" \
+		--no-input --no-info --no-mouse --ansi --layout=reverse --pointer=' ' \
+		--border=sharp --border-label=" $title " --border-label-pos=3 \
+		--header="$(hints)" --footer="$footer" --expect=, --expect="$keys"
 }
 
 bindings() {
@@ -105,30 +194,45 @@ jump='
 	END { if (n) printf "pos(%d)+offset-middle", first[(current - 1 + step + n) % n + 1] }
 '
 
-footer='Tab / Shift-Tab  category    Enter  run    F2  command    Esc  close'
-selected=$(
-	bindings | SHELL=/bin/sh fzf "$@" --height=100% --layout=reverse \
-		--border=sharp --border-label=' tmux keybindings ' --border-label-pos=3 \
-		--delimiter="$tab" --with-nth=2 --accept-nth=3,4 --ansi --no-sort --no-hscroll --exact --no-extended --highlight-line \
-		--prompt='Search > ' --info=inline-right --header="prefix = $prefixes    root = no prefix" \
-		--gutter=' ' --pointer='›' \
-		--bind="tab:transform:awk -v step=1 '$jump' {*f1}" \
-		--bind="btab:transform:awk -v step=-1 '$jump' {*f1}" \
-		--preview='printf "%s %s\n%s\n" {3} {4} {5..}' --preview-window=down,4,wrap,hidden,border-top \
-		--bind=f2:toggle-preview --footer="$footer" --bind="focus:change-footer($footer)" \
-		--bind='enter:transform:if [ {1} = Mouse ]; then echo "change-footer(Use this gesture directly on its target.    F2  command    Esc  close)"; else echo accept; fi'
-) || exit 0
-[ -n "$selected" ] || exit 0
-IFS="$tab" read -r table key <<EOF
+if [ -n "$table" ]; then
+	key=$(hint_key "$@") || exit 0
+	case "$key" in
+	'') exit 0 ;;
+	delete) key=DC ;;
+	page-up) key=PPage ;;
+	shift-tab) key=BTab ;;
+	ctrl-*) key="C-${key#ctrl-}" ;;
+	alt-*) key="M-${key#alt-}" ;;
+	shift-*) key="S-${key#shift-}" ;;
+	esac
+else
+	footer='Tab / Shift-Tab  category    Enter  run    F2  command    Esc  close'
+	selected=$(
+		bindings | SHELL=/bin/sh fzf "$@" --height=100% --layout=reverse \
+			--border=sharp --border-label=' tmux keybindings ' --border-label-pos=3 \
+			--delimiter="$tab" --with-nth=2 --accept-nth=3,4 --ansi --no-sort --no-hscroll --exact --no-extended --highlight-line \
+			--prompt='Search > ' --info=inline-right --header="prefix = $prefixes    root = no prefix" \
+			--gutter=' ' --pointer='›' \
+			--bind="tab:transform:awk -v step=1 '$jump' {*f1}" \
+			--bind="btab:transform:awk -v step=-1 '$jump' {*f1}" \
+			--preview='printf "%s %s\n%s\n" {3} {4} {5..}' --preview-window=down,4,wrap,hidden,border-top \
+			--bind=f2:toggle-preview --footer="$footer" --bind="focus:change-footer($footer)" \
+			--bind='enter:transform:if [ {1} = Mouse ]; then echo "change-footer(Use this gesture directly on its target.    F2  command    Esc  close)"; else echo accept; fi'
+	) || exit 0
+	[ -n "$selected" ] || exit 0
+	IFS="$tab" read -r table key <<EOF
 $selected
 EOF
+fi
 
 # Replay the key in its original table so tmux handles prompts and confirmations.
 case "$key" in
 *Mouse* | *Wheel* | *Click*) exit 0 ;;
-';') key='\;' ;;
+';') key='\\;' ;; # The key passes through two tmux command parsers.
 esac
 case "$table" in
 copy-mode*) tmux copy-mode -t "$pane" ;;
 esac
-exec tmux display-popup -C -c "$client" \; switch-client -c "$client" -T "$table" \; send-keys -K -c "$client" -- "$key"
+# Run outside the closing popup so the next command can open a prompt or popup.
+# Cancelling a confirmation returns 1. Keep that out of the pane's scrollback.
+exec tmux run-shell -b 'tmux display-popup -C -c #{q:1} \; switch-client -c #{q:1} -T #{q:2} \; send-keys -K -c #{q:1} -- #{q:3} || :' "$client" "$table" "$key"
