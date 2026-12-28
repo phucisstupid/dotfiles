@@ -47,6 +47,9 @@
     migrations.user-host-content.acknowledged = true;
 
     schema.host.includes = [ den.batteries.user-aspects ];
-    schema.user.classes = lib.mkDefault [ "homeManager" ];
+    schema.user = {
+      classes = lib.mkDefault [ "homeManager" ];
+      includes = [ den.batteries.inputs' ];
+    };
   };
 }

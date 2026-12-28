@@ -15,13 +15,13 @@
     homeManager =
       {
         config,
+        inputs',
         lib,
-        pkgs,
         user,
         ...
       }:
       let
-        spicePkgs = inputs.spicetify-nix.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+        spicePkgs = inputs'.spicetify-nix.legacyPackages;
         themed = user.hasAspect den.aspects.appearance.catppuccin && config.catppuccin.enable;
       in
       {
