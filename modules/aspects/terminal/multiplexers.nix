@@ -30,7 +30,7 @@
         '';
         tmuxStyle = lib.optionalString catppuccinTmuxEnabled ''
           set -g status-left "#[fg=#{@thm_bg},bg=${accent},bold] #S #[default] "
-          set -g status-right "#[fg=${accent}]#{?pane_in_mode,COPY ,}#{?client_prefix,PREFIX ,}#{?window_zoomed_flag,ZOOM ,}#[fg=#{@thm_overlay_2}]#h  #[fg=#{@thm_fg}]%a %d %b  %H:%M "
+          set -g status-right "#[fg=${accent}]#{?pane_in_mode,COPY  ,}#{?client_prefix,PREFIX  ,}#{?window_zoomed_flag,ZOOM  ,}#[fg=#{@thm_overlay_2}]#h  #[fg=#{@thm_fg}]%a %d %b  %H:%M "
           set -g window-status-format "#[fg=#{@thm_overlay_2}] #I:#W "
           set -g window-status-current-format "#[fg=${accent},bold] #I:#W "
 
