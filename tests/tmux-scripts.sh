@@ -8,16 +8,15 @@ trap 'rm -rf "$test_dir"' EXIT
 repo=$(cd "$(dirname "$0")/.." && pwd -P)
 shell_bin=${TMUX_TEST_SHELL:-$(command -v sh)}
 battery_script="$repo/modules/aspects/terminal/_tmux-battery.sh"
-extrakto_script="$repo/modules/aspects/terminal/_tmux-extrakto.sh"
+keys_script="$repo/modules/aspects/terminal/_tmux-keybindings.sh"
 sesh_script="$repo/modules/aspects/terminal/_sesh.sh"
 
 stub_dir="$test_dir/stubs"
-wl_stub_dir="$test_dir/wl_stubs"
 nofd_stub_dir="$test_dir/nofd_stubs"
 state_dir="$test_dir/state"
 fake_home="$test_dir/home"
 sysfs_dir="$test_dir/sysfs"
-mkdir -p "$stub_dir" "$wl_stub_dir" "$nofd_stub_dir" "$state_dir" \
+mkdir -p "$stub_dir" "$nofd_stub_dir" "$state_dir" \
 	"$fake_home/dotfiles" "$fake_home/work/my app" "$fake_home/.config/nvim" "$fake_home/-dashdir" "$sysfs_dir"
 
 cat >"$stub_dir/stub" <<'EOF'
@@ -39,6 +38,21 @@ tmux)
 	fi
 	printf 'tmux %s %s\n' "$sub" "$*" >>"$state_dir/tmux.log"
 	case "$sub" in
+	display-message)
+		case "$*" in
+		*'#{prefix}'*) echo C-b ;;
+		*) echo '#1e1e2e #cdd6f4 #cba6f7 #313244 #bac2de #f9e2af #a6e3a1 #89b4fa' ;;
+		esac
+		;;
+	list-keys)
+		printf 'prefix\t|\t\tsplit-window -h\n'
+		printf 'root\tM-1\tFirst window\tselect-window -t 1\n'
+		printf 'prefix\t$\tRename session\tcommand-prompt { rename-session "%%%%" }\n'
+		printf 'copy-mode-vi\ty\t\tsend-keys -X copy-selection-and-cancel\n'
+		printf 'prefix\t<\tDisplay window menu\tdisplay-menu split-window\n'
+		printf 'root\tWheelUpPane\t\tcopy-mode -e\n'
+		printf 'custom\tx\t\tdisplay-message hello\n'
+		;;
 	capture-pane)
 		target=""
 		while [ "$#" -gt 0 ]; do
@@ -60,12 +74,6 @@ tmux)
 		if [ -f "$state_dir/capture.out" ]; then
 			cat "$state_dir/capture.out"
 		fi
-		;;
-	load-buffer)
-		cat >"$state_dir/tmux_buffer.out"
-		;;
-	send-keys)
-		printf '%s\n' "$*" >"$state_dir/send_keys.out"
 		;;
 	list-sessions)
 		if [ "${1:-}" = -F ]; then
@@ -109,25 +117,16 @@ tmux)
 	switch-client | kill-session) ;;
 	esac
 	;;
-pbcopy)
-	cat >"$state_dir/clip.out"
-	;;
-wl-copy)
-	cat >"$state_dir/wl_clip.out"
-	;;
 fzf)
 	printf 'SHELL=%s\n' "${SHELL-<unset>}" >"$state_dir/fzf_shell.out"
 	printf '%s\n' "$@" >"$state_dir/fzf_args.out"
 	# Expand one reload command in fzf's child shell without running the helper.
-	reload=$(sed -n 's/^--bind=ctrl-[pt]:.*+reload(\(.*\))$/\1/p' "$state_dir/fzf_args.out")
+	reload=$(sed -n 's/^--bind=ctrl-t:.*+reload(\(.*\))$/\1/p' "$state_dir/fzf_args.out")
 	if [ -n "$reload" ]; then
 		"$SHELL" -c "set -- $reload; printf '%s\n' \"\$@\"" >"$state_dir/reload.args"
 	fi
 	cat >"$state_dir/fzf.in"
-	if [ -f "$state_dir/fzf.signal" ]; then
-		kill -TERM "$(cat "$state_dir/fzf.signal")"
-		exit 143
-	elif [ -f "$state_dir/fzf.out" ]; then
+	if [ -f "$state_dir/fzf.out" ]; then
 		cat "$state_dir/fzf.out"
 	else
 		exit 130
@@ -166,18 +165,15 @@ esac
 EOF
 chmod +x "$stub_dir/stub"
 
-for command in pmset tmux pbcopy wl-copy fzf zoxide fd find eza; do
+for command in pmset tmux fzf zoxide fd find eza; do
 	ln -s stub "$stub_dir/$command"
 done
-for command in awk cat cut ls mktemp rm sed sort; do
+for command in awk cat cut ls sed sort; do
 	ln -s "$(command -v "$command")" "$stub_dir/$command"
 done
 
 for entry in "$stub_dir"/*; do
 	name=${entry##*/}
-	if [ "$name" != pbcopy ]; then
-		ln -s "$entry" "$wl_stub_dir/$name"
-	fi
 	if [ "$name" != fd ]; then
 		ln -s "$entry" "$nofd_stub_dir/$name"
 	fi
@@ -241,79 +237,8 @@ printf "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)%s80%%; not charg
 printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)%s55%%; discharging; 4:10 remaining\n" "$tab" >"$state_dir/pmset.out"
 [ "$(TMUX_BATTERY_SYSFS="" PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$battery_script" icon)" = "󰁾" ]
 
-# 2. _tmux-extrakto.sh (extract modes, '=' filenames, shell quoting, SHELL=/bin/sh, copy/insert, wl-copy).
-{
-	printf '%s\n' \
-		'Visit (https://example.com/foo/bar?a=1), or check [~/dotfiles/modules/aspects/cli/bat.nix].' \
-		'Error at /nix/store/abc-123/bin/dash:42 "some_identifier" [bracketed] '\''quoted'\'''
-	printf '  short a b c deadbeef1234  \n'
-} >"$state_dir/capture.out"
-cp "$state_dir/capture.out" "$state_dir/pane=1.txt"
-
-paths_out=$(PATH="$stub_dir" "$shell_bin" "$extrakto_script" extract paths "$state_dir/pane=1.txt")
-expected_paths='/nix/store/abc-123/bin/dash:42
-https://example.com/foo/bar?a=1
-~/dotfiles/modules/aspects/cli/bat.nix'
-[ "$paths_out" = "$expected_paths" ]
-
-lines_out=$(PATH="$stub_dir" "$shell_bin" "$extrakto_script" extract lines "$state_dir/capture.out")
-expected_lines='short a b c deadbeef1234
-Error at /nix/store/abc-123/bin/dash:42 "some_identifier" [bracketed] '\''quoted'\''
-Visit (https://example.com/foo/bar?a=1), or check [~/dotfiles/modules/aspects/cli/bat.nix].'
-[ "$lines_out" = "$expected_lines" ]
-
-tokens_out=$(PATH="$stub_dir" "$shell_bin" "$extrakto_script" extract tokens "$state_dir/capture.out")
-printf '%s\n' "$tokens_out" | grep -qFx 'deadbeef1234'
-printf '%s\n' "$tokens_out" | grep -qFx 'https://example.com/foo/bar?a=1'
+# 2. _sesh.sh (list, dedup, session naming, preview, kill, connect, pick, zero-arg, env hygiene).
 tilde='~'
-printf '%s\n' "$tokens_out" | grep -qFx "$tilde/dotfiles/modules/aspects/cli/bat.nix"
-if printf '%s\n' "$tokens_out" | grep -qFx '//example.com/foo/bar'; then
-	printf 'Unexpected URL path fragment extracted.\n' >&2
-	exit 1
-fi
-
-printf 'enter\nhttps://example.com/foo/bar?a=1\n' >"$state_dir/fzf.out"
-SHELL=/usr/bin/fish TMUX_SCRIPT_SELF="/tmp/a'b\\" \
-	PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$extrakto_script" pick %7
-[ "$(cat "$state_dir/tmux_buffer.out")" = 'https://example.com/foo/bar?a=1' ]
-[ "$(cat "$state_dir/clip.out")" = 'https://example.com/foo/bar?a=1' ]
-[ "$(cat "$state_dir/fzf_shell.out")" = 'SHELL=/bin/sh' ]
-[ "$(sed -n '1p' "$state_dir/reload.args")" = "/tmp/a'b\\" ]
-[ "$(sed -n '2,3p' "$state_dir/reload.args")" = 'extract
-paths' ]
-capture_path=$(sed -n '4p' "$state_dir/reload.args")
-[ -n "$capture_path" ]
-[ ! -e "$capture_path" ]
-
-# SIGTERM during fzf must remove the capture file under dash.
-cat >"$test_dir/run_signal.sh" <<'EOF'
-#!/bin/sh
-printf '%s\n' "$$" >"$1/fzf.signal"
-exec "$2" "$3" pick %7
-EOF
-rc=0
-PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" \
-	"$shell_bin" "$test_dir/run_signal.sh" "$state_dir" "$shell_bin" "$extrakto_script" || rc=$?
-rm -f "$state_dir/fzf.signal"
-[ "$rc" -eq 143 ]
-sig_capture=$(sed -n '4p' "$state_dir/reload.args")
-[ -n "$sig_capture" ]
-[ ! -e "$sig_capture" ]
-
-# Wayland wl-copy fallback when pbcopy is absent.
-rm -f "$state_dir/wl_clip.out"
-WAYLAND_DISPLAY=wayland-1 PATH="$wl_stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$extrakto_script" pick %7
-[ "$(cat "$state_dir/wl_clip.out")" = 'https://example.com/foo/bar?a=1' ]
-
-printf 'tab\n/nix/store/abc-123/bin/dash:42\n' >"$state_dir/fzf.out"
-PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$extrakto_script" pick %7
-[ "$(cat "$state_dir/send_keys.out")" = '-l -t %7 -- /nix/store/abc-123/bin/dash:42' ]
-
-rm -f "$state_dir/fzf.out" "$state_dir/clip.out"
-PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$extrakto_script" pick %7
-[ ! -e "$state_dir/clip.out" ]
-
-# 3. _sesh.sh (list, dedup, session naming, preview, kill, connect, pick, zero-arg, env hygiene).
 rm -f "$state_dir/tmux.log" "$state_dir/zoxide_add.log" "$state_dir/tmux_env.log"
 cat >"$state_dir/sessions.out" <<'EOF'
 0:detached
@@ -351,8 +276,9 @@ find_list=$(HOME="$fake_home" PATH="$nofd_stub_dir" TMUX_TEST_STATE="$state_dir"
 [ "$(printf '%s\n' "$find_list" | awk -F '\t' '{ print $1 ":" $3 }')" = "dir:$fake_home/dotfiles" ]
 
 # preview tmux must pass -t =<session>: and preview dir must pass -- for leading-dash dirs.
+printf 'session preview\n' >"$state_dir/capture.out"
 prev_tmux=$(PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$sesh_script" preview tmux older)
-printf '%s\n' "$prev_tmux" | grep -qF 'deadbeef1234'
+[ "$prev_tmux" = "session preview" ]
 grep -qFx 'tmux capture-pane -ep -t =older:' "$state_dir/tmux.log"
 
 prev_dir=$(PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$sesh_script" preview dir "$fake_home/-dashdir")
@@ -417,3 +343,16 @@ tmux' ]
 grep -qFx 'tmux attach-session -t =work/my app' "$state_dir/tmux.log"
 grep -qFx 'new-session|SELF=<unset>|ORIG=<unset>|PATH=/user/orig/bin' "$state_dir/tmux_env.log"
 grep -qFx 'attach-session|SELF=<unset>|ORIG=<unset>|PATH=/user/orig/bin' "$state_dir/tmux_env.log"
+
+# 3. _tmux-keybindings.sh groups by action and retains the original command for preview.
+: >"$state_dir/fzf.out"
+PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$keys_script" mauve
+grep -qF 'border:#cba6f7' "$state_dir/fzf_args.out"
+grep -qF "$(printf '\033[38;2;166;227;161mSessions')" "$state_dir/fzf.in"
+[ "$(cut -f1,3 "$state_dir/fzf.in")" = "Sessions${tab}command-prompt { rename-session \"%%\" }
+Windows${tab}select-window -t 1
+Windows${tab}display-menu split-window
+Panes${tab}split-window -h
+Copy mode${tab}send-keys -X copy-selection-and-cancel
+Mouse${tab}copy-mode -e
+General${tab}display-message hello" ]

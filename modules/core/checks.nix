@@ -18,7 +18,7 @@ let
     root = ../..;
     fileset = lib.fileset.unions [
       ../../modules/aspects/terminal/_tmux-battery.sh
-      ../../modules/aspects/terminal/_tmux-extrakto.sh
+      ../../modules/aspects/terminal/_tmux-keybindings.sh
       ../../modules/aspects/terminal/_sesh.sh
       ../../tests/tmux-scripts.sh
     ];
@@ -57,7 +57,7 @@ in
         '';
         tmux-scripts = pkgs.runCommand "tmux-scripts-check" { } ''
           ${dash} -n ${tmuxScriptsSrc}/modules/aspects/terminal/_tmux-battery.sh
-          ${dash} -n ${tmuxScriptsSrc}/modules/aspects/terminal/_tmux-extrakto.sh
+          ${dash} -n ${tmuxScriptsSrc}/modules/aspects/terminal/_tmux-keybindings.sh
           ${dash} -n ${tmuxScriptsSrc}/modules/aspects/terminal/_sesh.sh
           TMUX_TEST_SHELL=${dash} ${dash} ${tmuxScriptsSrc}/tests/tmux-scripts.sh
           touch "$out"
