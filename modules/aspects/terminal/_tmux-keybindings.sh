@@ -2,6 +2,8 @@
 set -eu
 
 tab=$(printf '\t')
+client=$2
+pane=$3
 prefixes=$(tmux display-message -p '#{prefix}#{?#{!=:#{prefix2},None}, or #{prefix2},}')
 
 # Use the palette loaded by tmux even when the popup has no shell integration.
@@ -33,7 +35,7 @@ bindings() {
 			# Menus and popups may contain several unrelated commands.
 			if (note ~ /^(Display window|Switch to a window)/) return "Windows"
 			if (note ~ /^(Display pane|Search for a pane)/) return "Panes"
-			if (note ~ /Switch to a session/ || cmd ~ /-session|switch-client|detach-client|choose-client|choose-tree -Zs|sesh|resurrect/) return "Sessions"
+			if (note ~ /Switch to a session/ || cmd ~ /-session|switch-client|detach-client|choose-client|choose-tree -Zs|sesh/) return "Sessions"
 			if (cmd ~ /-buffer|copy-mode/) return "Clipboard"
 			if (cmd ~ /split-window|-pane/) return "Panes"
 			if (cmd ~ /-window|choose-tree -Zw/) return "Windows"
@@ -44,15 +46,49 @@ bindings() {
 			split(colors, palette, " ")
 			for (i = 1; i <= count; i++)
 				label[names[i]] = palette[i] sprintf("%-11s", names[i]) "\033[0m"
+
+			mouse["MouseDown1Pane"] = "Click pane|Focus the pane"
+			mouse["MouseDown1Border"] = "Click border|Focus the adjacent pane"
+			mouse["MouseDown1Status"] = "Click window tab|Switch to that window"
+			mouse["MouseDown1ScrollbarUp"] = "Click above slider|Scroll up one page"
+			mouse["MouseDown1ScrollbarDown"] = "Click below slider|Scroll down one page"
+			mouse["MouseDown1Control7"] = "Click float control|Float or dock the pane"
+			mouse["MouseDown1Control8"] = "Click zoom control|Toggle pane zoom"
+			mouse["MouseDown1Control9"] = "Click close control|Ask to close the pane"
+			mouse["MouseDown2Pane"] = "Middle-click pane|Paste the tmux buffer"
+			mouse["MouseDown3Pane"] = "Right-click pane|Open the pane menu"
+			mouse["MouseDown3Status"] = "Right-click tab|Open the window menu"
+			mouse["MouseDown3StatusLeft"] = "Right-click session|Open the session menu"
+			mouse["MouseDown3Empty"] = "Right-click space|Open the new pane or window menu"
+			mouse["MouseDrag1Pane"] = "Drag in pane|Select text"
+			mouse["MouseDragEnd1Pane"] = "Release drag|Copy the selection and leave copy mode"
+			mouse["MouseDrag1Border"] = "Drag border|Resize panes"
+			mouse["MouseDrag1ScrollbarSlider"] = "Drag scrollbar|Scroll to the pointer"
+			mouse["WheelUpPane"] = "Wheel up in pane|Scroll up through history"
+			mouse["WheelDownPane"] = "Wheel down in pane|Scroll down through history"
+			mouse["WheelUpStatus"] = "Wheel up on bar|Switch to the previous window"
+			mouse["WheelDownStatus"] = "Wheel down on bar|Switch to the next window"
+			mouse["DoubleClick1Pane"] = "Double-click text|Copy the word"
+			mouse["TripleClick1Pane"] = "Triple-click text|Copy the line"
+			mouse["M-MouseDrag1Pane"] = "Alt+drag pane|Move the pane"
+			mouse["M-MouseDrag1Border"] = "Alt+drag border|Move the pane"
+			mouse["C-MouseDown1Status"] = "Ctrl+click tab|Swap windows"
+			mouse["C-MouseDrag1Pane"] = "Ctrl+drag in pane|Create a pane"
+			mouse["C-MouseDrag1Empty"] = "Ctrl+drag in space|Create a pane"
 		}
 		{
 			group = category($1, $2, $3, $4)
+			key = $2
 			action = $3 ? $3 : $4
-			if (action ~ /resurrect\/scripts\/save\.sh/) action = "Save sessions (resurrect)"
-			if (action ~ /resurrect\/scripts\/restore\.sh/) action = "Restore sessions (resurrect)"
+			alt = sub(/^M-MouseDown3/, "MouseDown3", key)
+			if (key in mouse) {
+				split(mouse[key], gesture, /[|]/)
+				key = (alt ? "Alt+" : "") gesture[1]
+				if (!$3) action = gesture[2]
+			}
 			sub(/^send-keys -X /, "", action)
-			row = sprintf("%s%-13s \033[1m%-9s\033[0m %s", label[group], $1, $2, action)
-			rows[group, ++size[group]] = group "\t" row "\t" $4
+			row = sprintf("%s%-13s \033[1m%-*s\033[0m %s", label[group], $1, group == "Mouse" ? 23 : 9, key, action)
+			rows[group, ++size[group]] = group "\t" row "\t" $1 "\t" $2 "\t" $4
 		}
 		END {
 			for (i = 1; i <= count; i++)
@@ -69,12 +105,30 @@ jump='
 	END { if (n) printf "pos(%d)+offset-middle", first[(current - 1 + step + n) % n + 1] }
 '
 
-bindings | SHELL=/bin/sh fzf "$@" --height=100% --layout=reverse \
-	--border=sharp --border-label=' tmux keybindings ' --border-label-pos=3 \
-	--delimiter="$tab" --with-nth=2 --ansi --no-sort --no-hscroll --exact --no-extended --highlight-line \
-	--prompt='Search > ' --info=inline-right --header="prefix = $prefixes    root = no prefix" \
-	--gutter=' ' --pointer='›' \
-	--bind="tab:transform:awk -v step=1 '$jump' {*f1}" \
-	--bind="btab:transform:awk -v step=-1 '$jump' {*f1}" \
-	--preview='printf "%s\n" {3..}' --preview-window=down,4,wrap,hidden,border-top \
-	--bind=enter:toggle-preview --footer='Tab / Shift-Tab  category    Enter  command    Esc  close' >/dev/null
+footer='Tab / Shift-Tab  category    Enter  run    F2  command    Esc  close'
+selected=$(
+	bindings | SHELL=/bin/sh fzf "$@" --height=100% --layout=reverse \
+		--border=sharp --border-label=' tmux keybindings ' --border-label-pos=3 \
+		--delimiter="$tab" --with-nth=2 --accept-nth=3,4 --ansi --no-sort --no-hscroll --exact --no-extended --highlight-line \
+		--prompt='Search > ' --info=inline-right --header="prefix = $prefixes    root = no prefix" \
+		--gutter=' ' --pointer='›' \
+		--bind="tab:transform:awk -v step=1 '$jump' {*f1}" \
+		--bind="btab:transform:awk -v step=-1 '$jump' {*f1}" \
+		--preview='printf "%s %s\n%s\n" {3} {4} {5..}' --preview-window=down,4,wrap,hidden,border-top \
+		--bind=f2:toggle-preview --footer="$footer" --bind="focus:change-footer($footer)" \
+		--bind='enter:transform:if [ {1} = Mouse ]; then echo "change-footer(Use this gesture directly on its target.    F2  command    Esc  close)"; else echo accept; fi'
+) || exit 0
+[ -n "$selected" ] || exit 0
+IFS="$tab" read -r table key <<EOF
+$selected
+EOF
+
+# Replay the key in its original table so tmux handles prompts and confirmations.
+case "$key" in
+*Mouse* | *Wheel* | *Click*) exit 0 ;;
+';') key='\;' ;;
+esac
+case "$table" in
+copy-mode*) tmux copy-mode -t "$pane" ;;
+esac
+exec tmux display-popup -C -c "$client" \; switch-client -c "$client" -T "$table" \; send-keys -K -c "$client" -- "$key"

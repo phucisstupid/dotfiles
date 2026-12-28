@@ -51,6 +51,8 @@ tmux)
 		printf 'copy-mode-vi\ty\t\tsend-keys -X copy-selection-and-cancel\n'
 		printf 'prefix\t<\tDisplay window menu\tdisplay-menu split-window\n'
 		printf 'root\tWheelUpPane\t\tcopy-mode -e\n'
+		printf 'root\tM-MouseDown3Pane\t\tdisplay-menu -x M -y M\n'
+		printf 'copy-mode-vi\tMouseDragEnd1Pane\t\tsend-keys -X copy-pipe-and-cancel\n'
 		printf 'custom\tx\t\tdisplay-message hello\n'
 		;;
 	capture-pane)
@@ -344,15 +346,43 @@ grep -qFx 'tmux attach-session -t =work/my app' "$state_dir/tmux.log"
 grep -qFx 'new-session|SELF=<unset>|ORIG=<unset>|PATH=/user/orig/bin' "$state_dir/tmux_env.log"
 grep -qFx 'attach-session|SELF=<unset>|ORIG=<unset>|PATH=/user/orig/bin' "$state_dir/tmux_env.log"
 
-# 3. _tmux-keybindings.sh groups by action and retains the original command for preview.
-: >"$state_dir/fzf.out"
-PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$keys_script" mauve
+# 3. The key menu keeps the command for preview and replays the key on the invoking client.
+key_menu() {
+	: >"$state_dir/tmux.log"
+	PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$keys_script" mauve /dev/tty1 %7
+}
+rm -f "$state_dir/fzf.out"
+key_menu
+[ "$(grep -c 'send-keys' "$state_dir/tmux.log")" -eq 0 ]
 grep -qF 'border:#cba6f7' "$state_dir/fzf_args.out"
+grep -qFx -- '--accept-nth=3,4' "$state_dir/fzf_args.out"
+grep -qFx -- '--bind=f2:toggle-preview' "$state_dir/fzf_args.out"
 grep -qF "$(printf '\033[38;2;166;227;161mSessions')" "$state_dir/fzf.in"
-[ "$(cut -f1,3 "$state_dir/fzf.in")" = "Sessions${tab}command-prompt { rename-session \"%%\" }
+cut -f2 "$state_dir/fzf.in" >"$state_dir/labels"
+grep -qF 'Wheel up in pane' "$state_dir/labels"
+grep -qF 'Alt+Right-click pane' "$state_dir/labels"
+grep -qF 'Copy the selection and leave copy mode' "$state_dir/labels"
+[ "$(grep -Ec 'MouseDown|send-keys|display-menu -x' "$state_dir/labels")" -eq 0 ]
+[ "$(cut -f1,5 "$state_dir/fzf.in")" = "Sessions${tab}command-prompt { rename-session \"%%\" }
 Windows${tab}select-window -t 1
 Windows${tab}display-menu split-window
 Panes${tab}split-window -h
 Copy mode${tab}send-keys -X copy-selection-and-cancel
 Mouse${tab}copy-mode -e
+Mouse${tab}display-menu -x M -y M
+Mouse${tab}send-keys -X copy-pipe-and-cancel
 General${tab}display-message hello" ]
+
+for pair in 'prefix |' 'root M-1' 'custom x' 'copy-mode-vi y' 'prefix ;'; do
+	table=${pair% *}
+	key=${pair#* }
+	printf '%s\t%s\n' "$table" "$key" >"$state_dir/fzf.out"
+	key_menu
+	[ "$table" != copy-mode-vi ] || grep -qFx 'tmux copy-mode -t %7' "$state_dir/tmux.log"
+	[ "$key" != ';' ] || key='\;'
+	grep -qFx "tmux display-popup -C -c /dev/tty1 ; switch-client -c /dev/tty1 -T $table ; send-keys -K -c /dev/tty1 -- $key" "$state_dir/tmux.log"
+done
+
+printf 'root\tWheelUpPane\n' >"$state_dir/fzf.out"
+key_menu
+[ "$(grep -c 'send-keys' "$state_dir/tmux.log")" -eq 0 ]

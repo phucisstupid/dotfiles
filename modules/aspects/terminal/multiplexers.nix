@@ -26,7 +26,6 @@
           ${bindPane "j" "D" "lower"}
           ${bindPane "k" "U" "upper"}
           ${bindPane "l" "R" "right"}
-          ${bindPane "\\" "l" "previous"}
           bind -N "Send Ctrl-L to the application" C-l send-keys C-l
         '';
         tmuxStyle = lib.optionalString catppuccinTmuxEnabled ''
@@ -94,26 +93,6 @@
             focusEvents = true;
             escapeTime = 0;
             historyLimit = 50000;
-            # Load the palette before styling the bar, then let Continuum add its save hook.
-            plugins = lib.mkAfter (
-              with pkgs.tmuxPlugins;
-              [
-                {
-                  plugin = resurrect;
-                  extraConfig = ''
-                    set -g @resurrect-capture-pane-contents 'on'
-                    set -g @resurrect-strategy-nvim 'session'
-                  '';
-                }
-                {
-                  plugin = continuum;
-                  extraConfig = tmuxStyle + ''
-                    set -g @continuum-restore 'on'
-                    set -g @continuum-save-interval '15'
-                  '';
-                }
-              ]
-            );
             extraConfig = ''
               set -as terminal-features ",*:RGB:extkeys:usstyle:hyperlinks"
               set -s extended-keys on
@@ -137,13 +116,14 @@
               set -g set-titles on
               set -g set-titles-string "#h:#W"
 
+              ${tmuxStyle}
               ${neovimNavigation}
 
               bind -N "Split pane left and right" | split-window -h -c "#{pane_current_path}"
               bind -N "Split pane top and bottom" - split-window -v -c "#{pane_current_path}"
               bind -N "Create a window in the current directory" c new-window -c "#{pane_current_path}"
               bind -N "Reload tmux configuration" r source-file ${config.xdg.configHome}/tmux/tmux.conf \; display-message "tmux config reloaded"
-              bind -N "Search all tmux keybindings" ? display-popup -BE -w 80% -h 70% ${lib.getExe tmuxKeys} ${accentName}
+              bind -N "Search and run tmux keybindings" ? run-shell -C "display-popup -BE -w 80% -h 70% ${lib.getExe tmuxKeys} ${accentName} #{q:client_name} #{pane_id}"
               bind -N "Choose a session or directory (sesh)" s display-popup -BE -w 80% -h 70% ${lib.getExe seshBin} pick --popup
 
               bind -T copy-mode-vi v send-keys -X begin-selection
