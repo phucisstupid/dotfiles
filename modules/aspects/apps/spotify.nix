@@ -17,11 +17,12 @@
         config,
         lib,
         pkgs,
+        user,
         ...
       }:
       let
         spicePkgs = inputs.spicetify-nix.legacyPackages.${pkgs.stdenv.hostPlatform.system};
-        themed = config.catppuccin.enable or false;
+        themed = user.hasAspect den.aspects.appearance.catppuccin && config.catppuccin.enable;
       in
       {
         imports = [ inputs.spicetify-nix.homeManagerModules.spicetify ];

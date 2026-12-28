@@ -1,19 +1,20 @@
+{ den, ... }:
 {
   den.aspects.multiplexer = {
     tmux.homeManager =
       {
         config,
         lib,
-        options,
         pkgs,
+        user,
         ...
       }:
       let
-        catppuccinTmuxEnabled =
-          (config.catppuccin.enable or false) && (config.catppuccin.tmux.enable or false);
+        hasCatppuccin = user.hasAspect den.aspects.appearance.catppuccin;
+        catppuccinTmuxEnabled = hasCatppuccin && config.catppuccin.enable && config.catppuccin.tmux.enable;
         accentName = config.catppuccin.accent or "mauve";
         accent = "#{@thm_${accentName}}";
-        statusBarEnabled = config.programs.sketchybar.enable || config.programs.ashell.enable;
+        statusBarEnabled = user.hasAspect den.aspects.status-bar;
         dateTime = lib.optionalString (!statusBarEnabled) "  #[fg=#{@thm_fg}]%a %d %b  %H:%M";
         statusRight =
           if catppuccinTmuxEnabled then
@@ -35,7 +36,7 @@
           bind -n -N "Focus ${direction} pane" 'C-${key}' if-shell -F '${handlesNavigation}' { send-keys 'C-${key}' } { select-pane -${flag} }
           bind -T copy-mode-vi -N "Focus ${direction} pane" 'C-${key}' select-pane -${flag}
         '';
-        neovimNavigation = lib.optionalString config.programs.neovim.enable ''
+        neovimNavigation = lib.optionalString (user.hasAspect den.aspects.editor.lazyvim) ''
           ${bindPane "h" "L" "left"}
           ${bindPane "j" "D" "lower"}
           ${bindPane "k" "U" "upper"}
@@ -83,10 +84,9 @@
             pkgs.coreutils
             pkgs.fzf
           ]
-          ++ lib.optional config.programs.zoxide.enable pkgs.zoxide
-          ++ lib.optional config.programs.fd.enable pkgs.fd
-          ++ lib.optional (!config.programs.fd.enable) pkgs.findutils
-          ++ lib.optional config.programs.eza.enable pkgs.eza
+          ++ lib.optional (user.hasAspect den.aspects.cli.zoxide) pkgs.zoxide
+          ++ [ (if user.hasAspect den.aspects.cli.fd then pkgs.fd else pkgs.findutils) ]
+          ++ lib.optional (user.hasAspect den.aspects.cli.eza) pkgs.eza
         );
       in
       {
@@ -146,7 +146,7 @@
             '';
           };
         }
-        // lib.optionalAttrs (options ? catppuccin.tmux.extraConfig) {
+        // lib.optionalAttrs hasCatppuccin {
           catppuccin.tmux.extraConfig = ''
             set -g @catppuccin_status_background "#{@thm_bg}"
             set -g @catppuccin_window_status_style "none"

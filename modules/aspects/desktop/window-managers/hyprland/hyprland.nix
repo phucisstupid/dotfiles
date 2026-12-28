@@ -16,14 +16,14 @@
       {
         config,
         lib,
-        options,
         pkgs,
+        user,
         ...
       }:
       let
         lua = lib.generators.mkLuaInline;
-        catppuccinHyprland =
-          (config.catppuccin.enable or false) && (config.catppuccin.hyprland.enable or false);
+        hasCatppuccin = user.hasAspect den.aspects.appearance.catppuccin;
+        catppuccinHyprland = hasCatppuccin && config.catppuccin.enable && config.catppuccin.hyprland.enable;
       in
       lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
         {
@@ -100,7 +100,7 @@
             // import ./_functions.nix lua;
           };
         }
-        // lib.optionalAttrs (options ? catppuccin.hyprtoolkit.enable) {
+        // lib.optionalAttrs hasCatppuccin {
           catppuccin.hyprtoolkit.enable = true;
         }
       );

@@ -1,4 +1,5 @@
 {
+  den,
   inputs,
   lib,
   ...
@@ -10,7 +11,7 @@
   };
 
   den.aspects.status-bar.homeManager =
-    { config, pkgs, ... }:
+    { pkgs, user, ... }:
     lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
       home.packages = [ pkgs.sketchybar-app-font ];
       programs.sketchybar = {
@@ -37,7 +38,7 @@
         '';
       };
 
-      programs.aerospace.settings = lib.mkIf config.programs.aerospace.enable {
+      programs.aerospace.settings = lib.mkIf (user.hasAspect den.aspects.window-manager.aerospace) {
         exec-on-workspace-change = [
           "/bin/sh"
           "-c"

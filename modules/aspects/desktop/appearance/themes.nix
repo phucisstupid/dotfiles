@@ -1,4 +1,9 @@
-{ inputs, lib, ... }:
+{
+  den,
+  inputs,
+  lib,
+  ...
+}:
 let
   palettes = import ./_palette.nix;
 in
@@ -6,6 +11,19 @@ in
   flake-file.inputs.catppuccin = {
     url = "github:catppuccin/nix";
     inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  # Give the parameterized theme a named aspect that integrations can query.
+  den.aspects.appearance.catppuccin.homeManager = {
+    imports = [ inputs.catppuccin.homeModules.catppuccin ];
+    catppuccin = {
+      enable = true;
+      autoEnable = true;
+      # TODO: Re-enable catppuccin.starship and drop the local Starship
+      # palette workaround once upstream catppuccin/nix eliminates IFD
+      # (catppuccin/nix#392; tty/skim PR: catppuccin/nix#1089).
+      starship.enable = false;
+    };
   };
 
   den.aspects.appearance.theme =
@@ -22,6 +40,8 @@ in
       isLight = flavor == "latte";
 
       themes.catppuccin = {
+        includes = [ den.aspects.appearance.catppuccin ];
+
         nixos =
           { config, ... }:
           {
@@ -103,33 +123,25 @@ in
           };
 
         homeManager =
-          { config, pkgs, ... }:
+          { pkgs, user, ... }:
           let
             inherit (pkgs.stdenv.hostPlatform) isLinux;
           in
           {
-            imports = [ inputs.catppuccin.homeModules.catppuccin ];
-
             catppuccin = {
-              enable = true;
-              autoEnable = true;
               inherit flavor accent;
-              # TODO: Re-enable catppuccin.starship and drop the local Starship
-              # palette workaround once upstream catppuccin/nix eliminates IFD
-              # (catppuccin/nix#392; tty/skim PR: catppuccin/nix#1089).
-              starship.enable = false;
               cursors.enable = lib.mkIf isLinux (lib.mkDefault true);
             };
 
             programs = {
-              starship.settings = lib.mkIf config.programs.starship.enable {
+              starship.settings = lib.mkIf (user.hasAspect den.aspects.shell) {
                 palette = lib.mkDefault "catppuccin_${flavor}";
                 palettes."catppuccin_${flavor}" = colors;
               };
 
               # TODO: Remove local Ashell palette wiring once upstream
               # catppuccin/nix adds an official port/module.
-              ashell.settings.appearance = lib.mkIf config.programs.ashell.enable {
+              ashell.settings.appearance = lib.mkIf (isLinux && user.hasAspect den.aspects.status-bar) {
                 primary_color = {
                   base = lib.mkDefault accentHex;
                   text = lib.mkDefault colors.base;

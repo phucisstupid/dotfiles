@@ -1,3 +1,4 @@
+{ den, ... }:
 let
   mkLayout = variant: {
     nixos = {
@@ -11,21 +12,21 @@ let
 
     provides.to-users.homeManager =
       {
-        config,
         lib,
         pkgs,
+        user,
         ...
       }:
       lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
         wayland.windowManager = {
-          hyprland.settings = lib.mkIf config.wayland.windowManager.hyprland.enable {
+          hyprland.settings = lib.mkIf (user.hasAspect den.aspects.window-manager.hyprland) {
             config.input = {
               kb_layout = "us";
               kb_variant = variant;
             };
           };
 
-          niri.settings = lib.mkIf config.wayland.windowManager.niri.enable {
+          niri.settings = lib.mkIf (user.hasAspect den.aspects.window-manager.niri) {
             input.keyboard.xkb = {
               layout = "us";
             }
@@ -45,26 +46,27 @@ in
 
       provides.to-users.homeManager =
         {
-          config,
           lib,
           pkgs,
+          user,
           ...
         }:
-        lib.mkIf (pkgs.stdenv.hostPlatform.isDarwin && config.programs.aerospace.enable) {
-          programs.aerospace.settings.key-mapping = {
-            preset = "colemak";
-            key-notation-to-key-code = {
-              g = "b";
-              d = "g";
-              h = "m";
-              z = "x";
-              x = "c";
-              c = "d";
-              b = "z";
-              m = "h";
+        lib.mkIf (pkgs.stdenv.hostPlatform.isDarwin && user.hasAspect den.aspects.window-manager.aerospace)
+          {
+            programs.aerospace.settings.key-mapping = {
+              preset = "colemak";
+              key-notation-to-key-code = {
+                g = "b";
+                d = "g";
+                h = "m";
+                z = "x";
+                x = "c";
+                c = "d";
+                b = "z";
+                m = "h";
+              };
             };
           };
-        };
     };
 
     caps2esc.nixos = {

@@ -1,3 +1,4 @@
+{ den, ... }:
 {
   den.aspects.screen-locker.hyprlock = {
     nixos.security.pam.services.hyprlock = { };
@@ -6,8 +7,8 @@
       {
         config,
         lib,
-        options,
         pkgs,
+        user,
         ...
       }:
       let
@@ -19,12 +20,13 @@
           in
           if mono != [ ] then lib.head mono else "Maple Mono NF";
         lockSession = "loginctl lock-session";
-        themed = (config.catppuccin.enable or false) && (config.catppuccin.hyprlock.enable or false);
+        hasCatppuccin = user.hasAspect den.aspects.appearance.catppuccin;
+        themed = hasCatppuccin && config.catppuccin.enable && config.catppuccin.hyprlock.enable;
       in
       lib.mkIf pkgs.stdenv.hostPlatform.isLinux (
         {
           programs.ashell.settings.settings.lock_cmd =
-            lib.mkIf config.programs.ashell.enable "${lib.getExe pkgs.playerctl} --all-players pause; ${lockSession}";
+            lib.mkIf (user.hasAspect den.aspects.status-bar) "${lib.getExe pkgs.playerctl} --all-players pause; ${lockSession}";
 
           programs.hyprlock = {
             enable = true;
@@ -110,7 +112,7 @@
             };
           };
         }
-        // lib.optionalAttrs (options ? catppuccin.hyprlock.useDefaultConfig) {
+        // lib.optionalAttrs hasCatppuccin {
           catppuccin.hyprlock.useDefaultConfig = false;
         }
       );

@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ den, lib, ... }:
 {
   den.aspects.appearance.font = {
     __functor =
@@ -22,12 +22,13 @@
 
         homeManager =
           {
-            config,
             pkgs,
+            user,
             ...
           }:
           let
             pkg = resolvePkg pkgs;
+            inherit (pkgs.stdenv.hostPlatform) isLinux;
           in
           {
             home.packages = fontPackages pkg;
@@ -38,15 +39,19 @@
             };
 
             programs = {
-              ashell.settings.appearance.font_name = mkIf config.programs.ashell.enable defaultName;
+              ashell.settings.appearance.font_name = mkIf (
+                isLinux && user.hasAspect den.aspects.status-bar
+              ) defaultName;
 
-              ghostty.settings = mkIf config.programs.ghostty.enable (
+              ghostty.settings = mkIf (user.hasAspect den.aspects.terminal.ghostty) (
                 { font-family = defaultName; } // defaultSizes [ "font-size" ]
               );
 
-              hyprlock.settings.input-field.font_family = mkIf config.programs.hyprlock.enable defaultName;
+              hyprlock.settings.input-field.font_family = mkIf (
+                isLinux && user.hasAspect den.aspects.screen-locker.hyprlock
+              ) defaultName;
 
-              kitty.font = mkIf config.programs.kitty.enable (
+              kitty.font = mkIf (user.hasAspect den.aspects.terminal.kitty) (
                 {
                   name = defaultName;
                 }
@@ -54,11 +59,13 @@
                 // optionalAttrs (pkg != null) { package = mkDefault pkg; }
               );
 
-              vicinae.settings.font.normal.family = mkIf config.programs.vicinae.enable defaultName;
+              vicinae.settings.font.normal.family = mkIf (
+                isLinux && user.hasAspect den.aspects.app.vicinae
+              ) defaultName;
 
-              zathura.options.font = mkIf config.programs.zathura.enable (mkDefault "${name} 12");
+              zathura.options.font = mkIf (user.hasAspect den.aspects.app.zathura) (mkDefault "${name} 12");
 
-              zed-editor.userSettings = mkIf config.programs.zed-editor.enable (
+              zed-editor.userSettings = mkIf (user.hasAspect den.aspects.editor.zed-editor) (
                 {
                   buffer_font_family = defaultName;
                   ui_font_family = defaultName;
