@@ -409,28 +409,45 @@ key_menu wait prefix 115x34
 [ "$(grep -c 'display-popup' "$state_dir/tmux.log")" -eq 0 ]
 key_menu wait prefix 120x34
 [ "$(sed -n '1p' "$state_dir/tmux.log")" = 'sleep 0.55' ]
-grep -qF 'display-popup -BE -c /dev/tty1 -x C -y 35 -w 98 -h 11 /bin/key-menu mauve /dev/tty1 %7 prefix 4' "$state_dir/tmux.log"
+grep -qF 'display-popup -BE -c /dev/tty1 -x C -y 35 -w 38 -h 34 /bin/key-menu mauve /dev/tty1 %7 prefix' "$state_dir/tmux.log"
+echo 'prefix 160x49 160 50' >"$state_dir/client"
+key_menu wait prefix 160x49
+grep -qF -- '-w 38 -h 35' "$state_dir/tmux.log"
 echo 'prefix 80x23 80 24' >"$state_dir/client"
 key_menu wait prefix 80x23
-grep -qF 'prefix 2' "$state_dir/tmux.log"
+grep -qF -- '-w 38 -h 23' "$state_dir/tmux.log"
 echo 'move 120x34 120 35' >"$state_dir/client"
 key_menu wait move 120x34
 [ "$(sed -n '1p' "$state_dir/tmux.log")" = 'sleep 0.55' ]
-grep -qF 'move 2' "$state_dir/tmux.log"
-echo 'prefix 45x11 45 12' >"$state_dir/client"
-key_menu wait prefix 45x11 >/dev/null
-grep -qF '? all shortcuts' "$state_dir/tmux.log"
+grep -qF -- '-w 38 -h 19 /bin/key-menu mauve /dev/tty1 %7 move' "$state_dir/tmux.log"
+for size in '32x11 32 12' '80x10 80 11'; do
+	echo "prefix $size" >"$state_dir/client"
+	key_menu wait prefix "${size%% *}" >/dev/null
+	grep -qF '? all shortcuts' "$state_dir/tmux.log"
+done
 
 # Hints accept a single key and preserve tmux case and modifier names.
 for pair in 'H H' 'ctrl-l C-l' 'alt-1 M-1' 'shift-Left S-Left' 'page-up PPage'; do
-	printf '%s\n' "${pair% *}" >"$state_dir/fzf.out"
-	key_menu prefix 4
+	printf '%s\n  |  Split right\n' "${pair% *}" >"$state_dir/fzf.out"
+	key_menu prefix
 	grep -qF "/dev/tty1 prefix ${pair#* }" "$state_dir/tmux.log"
 done
-grep -qF 'Panes' "$state_dir/fzf_args.out"
-grep -qF 'Sessions' "$state_dir/fzf_args.out"
+
+# The list scrolls vertically with a heading and six separate rows per group.
+awk '
+	NR == 1 && /Panes/ { groups++ }
+	NR == 9 && /Windows/ { groups++ }
+	NR == 17 && /Sessions/ { groups++ }
+	NR == 25 && /Tools/ { groups++ }
+	END { exit !(groups == 4 && NR == 31) }
+' "$state_dir/fzf.in"
+grep -qF 'ctrl-j:offset-down,ctrl-k:offset-up,scroll-down:offset-down,scroll-up:offset-up' "$state_dir/fzf_args.out"
 grep -qFx -- '--expect=|,h,H,ctrl-l,alt-1,shift-Left,page-up,delete,shift-tab' "$state_dir/fzf_args.out"
+printf '\n  |  Split right\n' >"$state_dir/fzf.out"
+key_menu prefix
+[ "$(grep -c 'send-keys' "$state_dir/tmux.log")" -eq 0 ]
 rm -f "$state_dir/fzf.out"
-key_menu move 2
-grep -qF 'Move and resize' "$state_dir/fzf_args.out"
+key_menu move
+[ "$(awk '/Move and resize/ { print NR }' "$state_dir/fzf.in")" -eq 9 ]
+[ "$(awk 'END {print NR}' "$state_dir/fzf.in")" -eq 15 ]
 [ "$(grep -c 'send-keys' "$state_dir/tmux.log")" -eq 0 ]
