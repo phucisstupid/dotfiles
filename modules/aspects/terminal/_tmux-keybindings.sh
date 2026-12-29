@@ -13,20 +13,26 @@ $(tmux display-message -p -c "$client" -t "$pane" '#{client_key_table} #{pane_wi
 EOF
 	[ "$current" = "$5" ] || exit 0
 	[ "$size" = "$6" ] || exit 0
-	if [ "$width" -lt 38 ] || [ "$height" -lt 12 ]; then
+	# Two 23-column groups and six cells for the border and padding.
+	popup_width=52
+	if [ "$width" -lt "$popup_width" ] || [ "$height" -lt 12 ]; then
 		hint='? all shortcuts   | - split'
 		[ "$current" != move ] || hint=', move menu   . resize menu'
 		exec tmux display-message -c "$client" -d 0 "$(printf '%-*s' "$width" "$hint")"
 	fi
-	# Seven lines per group, a gap between groups, and four lines of popup chrome.
-	rows=35
-	[ "$current" != move ] || rows=19
-	[ "$rows" -lt "$height" ] || rows=$((height - 1))
+	rows=19
+	[ "$current" != move ] || rows=11
+	set -- "$1" "$client" "$pane" "$current"
+	if [ "$rows" -ge "$height" ]; then
+		rows=$((height - 1))
+		set -- "$@" scroll
+	fi
 	exec tmux switch-client -c "$client" -T root \; display-popup -BE -c "$client" \
-		-x C -y "$height" -w 38 -h "$rows" \
-		"$TMUX_SCRIPT_SELF" "$1" "$client" "$pane" "$current"
+		-x "$((width - popup_width))" -y "$height" -w "$popup_width" -h "$rows" \
+		"$TMUX_SCRIPT_SELF" "$@"
 fi
 table=${4:-}
+scroll=${5:-}
 prefixes=$(tmux display-message -p '#{prefix}#{?#{!=:#{prefix2},None}, or #{prefix2},}')
 
 # Use the palette loaded by tmux even when the popup has no shell integration.
@@ -51,65 +57,42 @@ category_colors() {
 # The panel shows common chords. Every bound key can still be pressed directly.
 hints() {
 	awk -v colors="$(category_colors)" -v table="$table" '
-		function group(title) {
-			if (n) print ""
-			color = palette[++n]
-			printf "%s\033[1m%s\033[0m\n", color, title
+		function headings(left, right) {
+			left_color = palette[++n]
+			right_color = palette[++n]
+			printf "%s%-23s\033[0m%s%s\033[0m\n", left_color, left, right_color, right
 		}
-		function hint(key, action) {
-			printf "  %s\033[1m%-9s\033[0m%s\n", color, key, action
+		function row(left_key, left, right_key, right) {
+			printf "%s\033[1m%-5s\033[0m%-18s", left_color, left_key, left
+			printf "%s\033[1m%-5s\033[0m%s\n", right_color, right_key, right
 		}
 		BEGIN {
 			split(colors, palette, " ")
 			if (table == "move") {
-				group("Move")
-				hint("0", "Fill window")
-				hint("1", "Top left")
-				hint("2", "Top right")
-				hint("3", "Bottom left")
-				hint("4", "Bottom right")
-				hint(",", "Position menu")
-
-				group("Move and resize")
-				hint("M-1", "Top left")
-				hint("M-2", "Top right")
-				hint("M-3", "Bottom left")
-				hint("M-4", "Bottom right")
-				hint("M-Up", "Top edge")
-				hint(".", "Resize menu")
+				headings("Move", "Move and resize")
+				row("0", "Fill window", "M-1", "Top left")
+				row("1", "Top left", "M-2", "Top right")
+				row("2", "Top right", "M-3", "Bottom left")
+				row("3", "Bottom left", "M-4", "Bottom right")
+				row("4", "Bottom right", "M-Up", "Top edge")
+				row(",", "Position menu", ".", "Resize menu")
 				exit
 			}
-			group("Panes")
-			hint("|", "Split right")
-			hint("-", "Split below")
-			hint("h/j/k/l", "Focus pane")
-			hint("H/J/K/L", "Resize pane")
-			hint("z", "Zoom pane")
-			hint("x", "Close pane")
-
-			group("Windows")
-			hint("c", "New window")
-			hint(",", "Rename window")
-			hint("0-9", "Select window")
-			hint("p/n", "Previous / next")
-			hint("w", "Choose window")
-			hint("&", "Close window")
-
-			group("Sessions")
-			hint("s", "Sesh")
-			hint("$", "Rename session")
-			hint("d", "Detach")
-			hint("D", "Choose client")
-			hint("(", "Previous client")
-			hint(")", "Next client")
-
-			group("Tools")
-			hint("[", "Copy mode")
-			hint("]", "Paste")
-			hint("=", "Buffers")
-			hint("g", "Move pane →")
-			hint(":", "Command")
-			hint("r", "Reload config")
+			headings("Panes", "Windows")
+			row("|", "Split right", "c", "New")
+			row("-", "Split below", ",", "Rename")
+			row("hjkl", "Focus", "0-9", "Select")
+			row("HJKL", "Resize", "p/n", "Prev / next")
+			row("z", "Zoom", "w", "Choose")
+			row("x", "Close", "&", "Close")
+			print ""
+			headings("Sessions", "Tools")
+			row("s", "Sesh", "[", "Copy mode")
+			row("$", "Rename", "]", "Paste")
+			row("d", "Detach", "=", "Buffers")
+			row("D", "Choose client", "g", "Move pane →")
+			row("(", "Prev client", ":", "Command")
+			row(")", "Next client", "r", "Reload config")
 		}' </dev/null
 }
 
@@ -126,13 +109,15 @@ hint_key() {
 			sep = ","
 		}')
 	title="$prefixes"
-	footer='? All  Ctrl+j/k Scroll  Esc Exit'
+	footer='?  All shortcuts     Esc  Cancel'
 	if [ "$table" = move ]; then
 		title="$title  g"
-		footer='←↑↓→ Move  Ctrl+j/k Scroll  Esc'
+		footer='Arrows  Move to edge     Esc  Cancel'
+	elif [ "$scroll" = scroll ]; then
+		footer='? All shortcuts   Ctrl+j/k Scroll   Esc Cancel'
 	fi
 	# Scrolling reveals more hints without selecting a shortcut.
-	[ -z "$base" ] || set -- "$@" --color="bg+:$base,scrollbar:$accent"
+	[ -z "$base" ] || set -- "$@" --color="fg:$muted,fg+:$muted,bg+:$base,scrollbar:$accent"
 	hints | FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf "$@" \
 		--no-input --no-info --ansi --layout=reverse --no-sort --pointer=' ' --gutter=' ' --scrollbar='▌' \
 		--border=sharp --border-label=" $title " --border-label-pos=3 \
