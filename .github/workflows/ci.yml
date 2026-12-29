@@ -82,6 +82,10 @@ jobs:
     needs: [update-flake, check]
     if: needs.update-flake.outputs.changed == 'true'
     runs-on: ubuntu-latest
+    outputs:
+      operation: ${{ steps.pr.outputs.pull-request-operation }}
+      number: ${{ steps.pr.outputs.pull-request-number }}
+      head: ${{ steps.pr.outputs.pull-request-head-sha }}
     permissions:
       contents: write
       pull-requests: write
@@ -92,9 +96,10 @@ jobs:
           name: updated-flake-lock
 
       - name: Open flake.lock update pull request
+        id: pr
         uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
-          # An optional app token or PAT also triggers pull_request workflows.
+          # An app token or PAT starts PR checks without an approval prompt.
           token: ${{ secrets.FLAKE_UPDATE_TOKEN || github.token }}
           branch: chore/update-flake-lock
           delete-branch: true
@@ -102,3 +107,42 @@ jobs:
           title: "chore: update flake.lock"
           body: "Verified the updated `flake.lock` with `./dotfiles check` on Linux and macOS."
           add-paths: flake.lock
+
+  approve-update-checks:
+    needs: open-update-pr
+    if: >-
+      needs.open-update-pr.outputs.operation == 'created' ||
+      needs.open-update-pr.outputs.operation == 'updated'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Allow checks on the verified flake.lock update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.open-update-pr.outputs.number }}
+          HEAD_SHA: ${{ needs.open-update-pr.outputs.head }}
+        shell: bash
+        run: |
+          # GitHub may take a few seconds to register both pull_request runs.
+          for delay in 0 2 4 8 16 30; do
+            sleep "$delay"
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=pull_request&head_sha=$HEAD_SHA" |
+              jq '[.workflow_runs[] |
+                select(.head_sha == env.HEAD_SHA and
+                       .head_repository.full_name == env.GITHUB_REPOSITORY and
+                       .head_branch == "chore/update-flake-lock" and
+                       any(.pull_requests[]; .number == (env.PR_NUMBER | tonumber)) and
+                       (.path == ".github/workflows/ci.yml" or .path == ".github/workflows/trufflehog.yml"))]
+                | unique_by(.path)')
+            if jq -e 'length == 2' <<< "$runs" >/dev/null; then
+              jq -r '.[] | select(.actor.login == "github-actions[bot]" and
+                                  .conclusion == "action_required") | .id' <<< "$runs" |
+                while read -r id; do
+                  gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/approve"
+                done
+              exit 0
+            fi
+          done
+          echo "::error::Timed out waiting for checks on PR #$PR_NUMBER at $HEAD_SHA"
+          exit 1
