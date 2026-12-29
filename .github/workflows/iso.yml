@@ -20,6 +20,9 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Test installer disk selection
+        run: bash tests/lg-gram-installer.sh
+
       - name: Make room for the desktop closure and ISO
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup

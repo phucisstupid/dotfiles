@@ -8,7 +8,18 @@ Download the `lg-gram-iso-<commit>` artifact from the completed run within seven
 
 Boot the USB to try the desktop without installing. The live session starts Hyprland as `phuclee` with Colemak-DH and passwordless sudo. Automatic locking, removable drive automounting and SSH are disabled. Press **Super+Enter** for a terminal, or **Ctrl+Alt+F2** for the installer console. Run `nmtui` to connect to Wi-Fi.
 
-The image includes this checkout at `/etc/dotfiles`, Disko and NixOS Facter. To install, open a terminal, run `bash` and `cd /etc/dotfiles`, then follow [Fresh install with Disko](#fresh-install-with-disko). You can use `sudo disko` and `sudo nixos-facter` directly in place of the two `sudo nix … run` commands. Use `path:/etc/dotfiles` for the dotfiles input to install this exact revision, then point it at your permanent checkout after boot. Installation requires internet access.
+### Guided installation
+
+**Back up the target disk first. This is a whole-disk installation and erases all partitions on the selected drive.** The original `lg-gram-2026-12-29` release only supports the [manual installation](#fresh-install-with-disko).
+
+1. Boot the guided installer ISO in UEFI mode. Connect to the internet with Ethernet or `nmtui`.
+2. Open **Install NixOS on LG Gram** in the launcher or run `install-lg-gram` in a terminal. Choose the internal drive by number. Press Enter without a number to cancel. USB, read-only and mounted disks are excluded.
+3. The installer detects hardware with Facter and builds the system from the bundled checkout before modifying any disk. Check the model, size and serial again at the Disko prompt. Type `yes` only if you want to erase this drive.
+4. Enter a LUKS disk passphrase, a root password and a password for `phuclee` when prompted. The keyboard uses Colemak-DH. Wait for **Installation complete**, power off, remove the USB and boot from the internal drive.
+
+Unlock the disk with the LUKS passphrase, then sign in as `phuclee`. The installed system uses the ISO snapshot stored under `/etc/nixos`. The installer also prepares a separate checkout of `main` in `~/dotfiles`, the local flake in `~/.config/lg-gram-nixos` and the `dotfiles` command. Review changes with `dotfiles build` before switching to the checkout. Keep the hardware report out of Git.
+
+If an installation fails after partitioning, leave the mounts in place. Do not run the erase step again. If `/mnt/etc/nixos/flake.nix` is present and all five filesystems are mounted, you can retry with `sudo nixos-install --flake path:/mnt/etc/nixos#lg-gram`, then set the user password and follow the manual post-install steps below.
 
 ## Existing NixOS installation
 
@@ -113,6 +124,7 @@ Then install NixOS to `/mnt`:
 
 ```sh
 sudo nixos-install --flake "path:$local_flake#lg-gram"
+sudo nixos-enter --root /mnt -c 'passwd phuclee'
 ```
 
 After the first boot, clone this repository to a permanent location such as `~/dotfiles`. Copy the hardware flake to a directory you own so the launcher can update it.

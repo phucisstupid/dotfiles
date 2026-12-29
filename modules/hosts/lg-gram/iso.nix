@@ -12,6 +12,16 @@ let
       pkgs,
       ...
     }:
+    let
+      installer = pkgs.writeShellApplication {
+        name = "install-lg-gram";
+        runtimeInputs = [
+          pkgs.jq
+          pkgs.util-linux
+        ];
+        text = builtins.readFile ./_install.sh;
+      };
+    in
     {
       imports = [ (modulesPath + "/installer/cd-dvd/installation-cd-base.nix") ];
 
@@ -25,6 +35,14 @@ let
       environment.systemPackages = [
         inputs.disko.packages.${pkgs.stdenv.hostPlatform.system}.disko
         pkgs.nixos-facter
+        installer
+        (pkgs.makeDesktopItem {
+          inherit (installer) name;
+          desktopName = "Install NixOS on LG Gram";
+          icon = "drive-harddisk";
+          exec = "${lib.getExe pkgs.ghostty} --wait-after-command -e ${installer}/bin/${installer.name}";
+          categories = [ "System" ];
+        })
       ];
 
       services = {
@@ -34,7 +52,7 @@ let
         };
         openssh.enable = false;
         getty.helpLine = lib.mkForce ''
-          Run nmtui to connect to Wi-Fi. See /etc/dotfiles/docs/lg-gram.md for installation.
+          Run install-lg-gram for a guided installation. Run nmtui to connect to Wi-Fi.
         '';
       };
 
