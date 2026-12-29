@@ -1,5 +1,5 @@
 {
-  homebrew = {
+  den.aspects.MacBook-Air.darwin.homebrew = {
     enable = true;
     greedyCasks = true;
 

@@ -10,11 +10,6 @@
       ];
 
       darwin = {
-        imports = [
-          ./_homebrew.nix
-          ./_system-defaults.nix
-        ];
-
         nix.enable = false; # for Determinate Nix
 
         security.pam.services.sudo_local = {

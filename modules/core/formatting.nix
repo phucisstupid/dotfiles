@@ -1,4 +1,4 @@
-{ inputs, ... }:
+{ den, inputs, ... }:
 let
   shIncludes = [ "dotfiles" ];
 in
@@ -10,7 +10,8 @@ in
 
   imports = [ inputs.treefmt-nix.flakeModule ];
 
-  perSystem.treefmt = {
+  den.schema.flake-parts.includes = [ den.aspects.formatting ];
+  den.aspects.formatting.flake-parts.treefmt = {
     programs = {
       nixfmt.enable = true;
       deadnix.enable = true;

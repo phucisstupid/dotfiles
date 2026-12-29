@@ -8,11 +8,16 @@ One Nix flake configures the `MacBook-Air` (Apple Silicon macOS) and `lg-gram` (
 | --- | --- |
 | Register a machine or edit its system settings | [`modules/hosts/`](modules/hosts/) |
 | Change a user’s login shell, default editor, window manager, appearance, or desktop apps | [`modules/users/`](modules/users/) |
+| Change the shared desktop apps, font, or Catppuccin defaults | [`modules/presets/desktop.nix`](modules/presets/desktop.nix) |
 | Change the shared multiplexer or CLI selection | [`modules/presets/tui.nix`](modules/presets/tui.nix) |
 | Configure a browser, editor, app, shell, or CLI | [`modules/aspects/`](modules/aspects/) |
 | Change flake wiring, shared defaults, or formatting | [`modules/core/`](modules/core/) |
 
-Each host directory has a `host.nix` entry point. The [`MacBook-Air`](modules/hosts/MacBook-Air/) entry point imports its Homebrew and macOS preferences separately. Both users include the shared TUI preset and select `shell.default.fish` and `editor.default.lazyvim` in their profiles. The default editor sets `EDITOR` and `VISUAL`. Configure individual CLI programs in [`modules/aspects/cli/`](modules/aspects/cli/).
+Each host's `host.nix` lists its accounts. [`identity.nix`](modules/users/identity.nix) supplies their shared name and email through `den.users`. Both accounts select `shell.default.fish`, `editor.default.lazyvim`, `tui`, and `desktop`. The default editor sets `EDITOR` and `VISUAL`.
+
+The `status-bar` aspect selects SketchyBar on macOS and Ashell on Linux. Remove it from a user's profile to restore the date and time in tmux. LazyVim keeps its clock hidden either way.
+
+Use `user.hasAspect den.aspects.status-bar` inside a Home Manager module to check a user's selection. Read module options for specific settings such as whether the user disabled Catppuccin for tmux. To customize the desktop for one account, set fields such as `den.users.wow.desktopFont.size` or `den.users.phuclee.catppuccin.flavor`.
 
 ## Installation
 
@@ -44,7 +49,8 @@ Follow the [lg-gram setup guide](docs/lg-gram.md) for an existing NixOS system o
 ### Adding a new host
 
 - Put your user configuration in `modules/users/<username>.nix` and name the user aspect to match your account. See [`wow.nix`](modules/users/wow.nix) and [`phuclee.nix`](modules/users/phuclee.nix) for examples.
-- Copy the entire [`MacBook-Air`](modules/hosts/MacBook-Air/) or [`lg-gram`](modules/hosts/lg-gram/) directory to `modules/hosts/<hostname>/`. Update the host name, account, `fullName`, and `email`. Keep `_homebrew.nix` and `_system-defaults.nix` on macOS. On Linux, rename or remove `flake.nixosModules.lg-gram-disko` so the two hosts have distinct outputs.
+- Set `fullName` and `email` under `den.users.<username>` or directly on the host's user entry.
+- Copy the [`MacBook-Air`](modules/hosts/MacBook-Air/) or [`lg-gram`](modules/hosts/lg-gram/) directory to `modules/hosts/<hostname>/`. Update the account and every host aspect name, including those in `homebrew.nix` and `system-defaults.nix` on macOS. On Linux, rename or remove the `lg-gram-disko` aspect and its export. Set `den.hosts.<system>.<hostname>.greetdCommand` to override the default session command or use `null` for the session chooser.
 
 Stage the new modules so the Git-backed flake can see them. Keep `facter.json` out of Git.
 

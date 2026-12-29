@@ -10,7 +10,8 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  flake.nixosModules.lg-gram-disko = {
+  den.schema.flake.includes = [ den.aspects.lg-gram-disko ];
+  den.aspects.lg-gram-disko.flake.flake.nixosModules.lg-gram-disko = {
     imports = [
       inputs.disko.nixosModules.disko
       ./_disko.nix

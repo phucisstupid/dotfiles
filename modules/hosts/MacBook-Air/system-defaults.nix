@@ -1,5 +1,5 @@
 {
-  system.defaults = {
+  den.aspects.MacBook-Air.darwin.system.defaults = {
     universalaccess = {
       reduceMotion = true; # Reduce UI motion and screen-switching animations (Accessibility > Display)
       reduceTransparency = true; # Reduce UI transparency in menu bar and windows (Accessibility > Display)
