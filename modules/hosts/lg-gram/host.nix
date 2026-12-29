@@ -10,18 +10,18 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  den.schema.flake.includes = [ den.aspects.lg-gram-disko ];
-  den.aspects.lg-gram-disko.flake.flake.nixosModules.lg-gram-disko = {
-    imports = [
-      inputs.disko.nixosModules.disko
-      ./_disko.nix
-    ];
-
-    fileSystems."/var/log".neededForBoot = true;
-  };
-
   den = {
+    schema.flake.includes = [ den.aspects.lg-gram-disko ];
     hosts.x86_64-linux.lg-gram.users.phuclee.includes = [ den.batteries.primary-user ];
+
+    aspects.lg-gram-disko.flake.flake.nixosModules.lg-gram-disko = {
+      imports = [
+        inputs.disko.nixosModules.disko
+        ./_disko.nix
+      ];
+
+      fileSystems."/var/log".neededForBoot = true;
+    };
 
     aspects.lg-gram = {
       includes = with den.aspects; [
