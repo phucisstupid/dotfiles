@@ -13,8 +13,8 @@ $(tmux display-message -p -c "$client" -t "$pane" '#{client_key_table} #{pane_wi
 EOF
 	[ "$current" = "$5" ] || exit 0
 	[ "$size" = "$6" ] || exit 0
-	# Two 23-column groups and six cells for the border and padding.
-	popup_width=52
+	# Leave three cells on either side of the longest row, plus the border.
+	popup_width=49
 	if [ "$width" -lt "$popup_width" ] || [ "$height" -lt 12 ]; then
 		hint='? all shortcuts   | - split'
 		[ "$current" != move ] || hint=', move menu   . resize menu'
@@ -109,13 +109,14 @@ hint_key() {
 			sep = ","
 		}')
 	title="$prefixes"
-	footer='?  All shortcuts     Esc  Cancel'
+	footer_left='?    All shortcuts'
 	if [ "$table" = move ]; then
 		title="$title  g"
-		footer='Arrows  Move to edge     Esc  Cancel'
+		footer_left='Arrows  Move to edge'
 	elif [ "$scroll" = scroll ]; then
-		footer='? All shortcuts   Ctrl+j/k Scroll   Esc Cancel'
+		title="$title   Ctrl+j/k Scroll"
 	fi
+	footer=$(printf '%-23sEsc  Cancel' "$footer_left")
 	# Scrolling reveals more hints without selecting a shortcut.
 	[ -z "$base" ] || set -- "$@" --color="fg:$muted,fg+:$muted,bg+:$base,scrollbar:$accent"
 	hints | FZF_DEFAULT_OPTS='' FZF_DEFAULT_OPTS_FILE='' fzf "$@" \
