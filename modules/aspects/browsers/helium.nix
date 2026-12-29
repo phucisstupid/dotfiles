@@ -1,4 +1,4 @@
-{ den, inputs, ... }:
+{ den, ... }:
 let
   asDefault = {
     includes = [ den.aspects.browser.helium ];
@@ -31,12 +31,13 @@ in
     helium.homeManager =
       {
         config,
+        inputs',
         lib,
         pkgs,
         ...
       }:
       let
-        inherit (pkgs.stdenv.hostPlatform) isDarwin system;
+        inherit (pkgs.stdenv.hostPlatform) isDarwin;
         extensionIds = import ./_extensions.nix;
         extensionDir =
           if isDarwin then
@@ -45,7 +46,7 @@ in
             "${config.xdg.configHome}/net.imput.helium/External Extensions";
       in
       {
-        home.packages = [ inputs.helium.packages.${system}.default ];
+        home.packages = [ inputs'.helium.packages.default ];
         home.file = lib.genAttrs (map (id: "${extensionDir}/${id}.json") extensionIds) (_: {
           text = builtins.toJSON {
             # Helium resolves this URL through its extension download service.

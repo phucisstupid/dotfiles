@@ -3,8 +3,13 @@ let
   asDefault = {
     includes = [ den.aspects.browser.chromium ];
     homeManager =
-      { config, lib, ... }:
-      lib.mkIf config.programs.chromium.enable {
+      {
+        lib,
+        pkgs,
+        user,
+        ...
+      }:
+      lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && user.hasAspect den.aspects.browser.chromium) {
         home.sessionVariables.BROWSER = "chromium";
       };
   };

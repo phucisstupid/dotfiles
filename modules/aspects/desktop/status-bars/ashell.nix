@@ -1,10 +1,6 @@
 { den, lib, ... }: {
-  den.aspects.status-bar.ashell = {
-    includes = [
-      ({ host, ... }: {
-        includes = lib.optional (lib.hasSuffix "-linux" host.system) den.aspects.app.vicinae;
-      })
-    ];
+  den.aspects.status-bar = {
+    includes = [ den.aspects.app.vicinae ];
 
     homeManager =
       { config, pkgs, ... }:

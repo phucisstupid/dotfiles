@@ -7,10 +7,9 @@
 
   den.aspects.editor.lazyvim.homeManager =
     {
-      config,
       lib,
-      options,
       pkgs,
+      user,
       ...
     }:
     {
@@ -72,31 +71,29 @@
           '';
 
           # LazyVim loads user keymaps after its default window mappings.
-          "nvim/lua/config/keymaps.lua" =
-            lib.mkIf (config.programs.neovim.enable && config.programs.tmux.enable)
-              {
-                text = ''
-                  local pane = vim.env.TMUX_PANE
-                  if not (vim.env.TMUX and pane) then
-                    return
-                  end
+          "nvim/lua/config/keymaps.lua" = lib.mkIf (user.hasAspect den.aspects.multiplexer.tmux) {
+            text = ''
+              local pane = vim.env.TMUX_PANE
+              if not (vim.env.TMUX and pane) then
+                return
+              end
 
-                  local function map_direction(key, flag, direction)
-                    vim.keymap.set("n", "<C-" .. key .. ">", function()
-                      if vim.fn.winnr(key) ~= vim.fn.winnr() then
-                        vim.cmd.wincmd(key)
-                      else
-                        vim.system({ "tmux", "select-pane", "-t", pane, "-" .. flag })
-                      end
-                    end, { desc = "Focus " .. direction .. " split or pane" })
+              local function map_direction(key, flag, direction)
+                vim.keymap.set("n", "<C-" .. key .. ">", function()
+                  if vim.fn.winnr(key) ~= vim.fn.winnr() then
+                    vim.cmd.wincmd(key)
+                  else
+                    vim.system({ "tmux", "select-pane", "-t", pane, "-" .. flag })
                   end
+                end, { desc = "Focus " .. direction .. " split or pane" })
+              end
 
-                  map_direction("h", "L", "left")
-                  map_direction("j", "D", "lower")
-                  map_direction("k", "U", "upper")
-                  map_direction("l", "R", "right")
-                '';
-              };
+              map_direction("h", "L", "left")
+              map_direction("j", "D", "lower")
+              map_direction("k", "U", "upper")
+              map_direction("l", "R", "right")
+            '';
+          };
 
           "nvim/lua/config/lazy.lua".text = ''
             require("lazy").setup({
@@ -145,6 +142,15 @@
             }
           '';
 
+          "nvim/lua/plugins/lualine.lua".text = ''
+            return {
+              "nvim-lualine/lualine.nvim",
+              opts = function(_, opts)
+                opts.sections.lualine_z = {}
+              end,
+            }
+          '';
+
           "nvim/lua/plugins/mason.lua".text = ''
             return {
               { "mason-org/mason.nvim", enabled = false },
@@ -153,7 +159,7 @@
           '';
         };
       }
-      // lib.optionalAttrs (options ? catppuccin.nvim.enable) {
+      // lib.optionalAttrs (user.hasAspect den.aspects.appearance.catppuccin) {
         catppuccin.nvim.enable = false;
       };
     };

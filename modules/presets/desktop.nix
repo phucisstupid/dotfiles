@@ -1,16 +1,31 @@
-{ den, ... }:
+{ den, lib, ... }:
 {
+  den.schema.user.options = {
+    catppuccin.flavor = lib.mkOption {
+      type = lib.types.str;
+      default = "mocha";
+    };
+    catppuccin.accent = lib.mkOption {
+      type = lib.types.str;
+      default = "mauve";
+    };
+    desktopFont.name = lib.mkOption {
+      type = lib.types.str;
+      default = "Maple Mono NF";
+    };
+    desktopFont.size = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.positive;
+      default = 17;
+    };
+    desktopFont.package = lib.mkOption {
+      type = lib.types.nullOr (lib.types.functionTo lib.types.package);
+      default = pkgs: pkgs.maple-mono.NF;
+    };
+  };
+
   den.aspects.desktop.includes = with den.aspects; [
-    (appearance.theme {
-      name = "catppuccin";
-      flavor = "mocha";
-      accent = "mauve";
-    })
-    (appearance.font {
-      name = "Maple Mono NF";
-      size = 17;
-      package = pkgs: pkgs.maple-mono.NF;
-    })
+    appearance.catppuccin
+    appearance.font
     terminal.default.ghostty
     browser.default.helium
   ];

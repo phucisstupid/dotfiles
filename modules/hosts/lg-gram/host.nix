@@ -10,7 +10,8 @@
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
-  flake.nixosModules.lg-gram-disko = {
+  den.schema.flake.includes = [ den.aspects.lg-gram-disko ];
+  den.aspects.lg-gram-disko.flake.flake.nixosModules.lg-gram-disko = {
     imports = [
       inputs.disko.nixosModules.disko
       ./_disko.nix
@@ -20,13 +21,9 @@
   };
 
   den = {
-    hosts.x86_64-linux.lg-gram.users.phuclee = {
-      fullName = "phucisstupid";
-      email = "125681538+phucisstupid@users.noreply.github.com";
-    };
+    hosts.x86_64-linux.lg-gram.users.phuclee.includes = [ den.batteries.primary-user ];
 
     aspects.lg-gram = {
-      phuclee.includes = [ den.batteries.primary-user ];
       includes = with den.aspects; [
         display-manager.greetd
         dns.cloudflare

@@ -6,7 +6,7 @@
     tui
     desktop
     window-manager.hyprland
-    status-bar.ashell
+    status-bar
     screen-locker.hyprlock
     desktop.hyprsunset
     desktop.automount

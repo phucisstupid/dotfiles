@@ -30,6 +30,8 @@ Run these from the repository root with Nix flakes enabled.
 
 Use two-space indentation and descriptive lowercase Nix filenames such as `obs-studio.nix`. Keep platform-specific settings in the appropriate `darwin` or `nixos` branch and guard shared `homeManager` settings that depend on the platform. Write POSIX `sh` in `dotfiles` and let `nix fmt` handle layout.
 
+In Home Manager modules, use `user.hasAspect` to check whether a user's profile includes an aspect, directly or through a preset. For example, [tmux](modules/aspects/terminal/multiplexers.nix) checks `user.hasAspect den.aspects.status-bar` to decide whether to show the clock. Read `config` for specific settings such as `config.catppuccin.tmux.enable` so per-program overrides still work.
+
 ## Validation
 
 Build each affected host configuration before opening a PR. For changes to `dotfiles`, run `sh -n ./dotfiles`, `./dotfiles --help`, and `sh tests/dotfiles-host.sh` (or `./dotfiles check`). CI runs `./dotfiles check` on Linux and macOS for PRs and daily lockfile updates. Only verified updates on `main` can open a PR. Keep credentials out of tracked files.

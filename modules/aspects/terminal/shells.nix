@@ -1,4 +1,4 @@
-{ den, lib, ... }:
+{ den, ... }:
 let
   mkShell = homeManager: {
     includes = [ den.aspects.shell ];
@@ -18,34 +18,13 @@ in
       fish = asDefault "fish";
       zsh = asDefault "zsh";
 
-      nushell.includes = [
-        den.aspects.shell.nushell
-        (
-          { host, ... }:
-          {
-            includes = lib.optional ((host.class or null) == "nixos") (den.batteries.user-shell "nushell");
-          }
-        )
-        {
-          nixos =
-            { pkgs, ... }:
-            {
-              environment.shells = [ pkgs.nushell ];
-            };
-        }
-        (
-          { user, ... }:
-          {
-            # nix-darwin has no programs.nushell module.
-            darwin =
-              { pkgs, ... }:
-              {
-                environment.shells = [ pkgs.nushell ];
-                users.users.${user.userName}.shell = pkgs.nushell;
-              };
-          }
-        )
-      ];
+      # nix-darwin has no programs.nushell module for the user-shell battery.
+      nushell = {
+        includes = [ den.aspects.shell.nushell ];
+        nixos.programs.nushell.enable = true;
+        os = { pkgs, ... }: { environment.shells = [ pkgs.nushell ]; };
+        user = { pkgs, ... }: { shell = pkgs.nushell; };
+      };
     };
 
     homeManager =

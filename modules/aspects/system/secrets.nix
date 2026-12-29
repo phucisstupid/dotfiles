@@ -1,39 +1,14 @@
-{ inputs, lib, ... }:
+{
+  den,
+  inputs,
+  lib,
+  ...
+}:
 let
-  systemPackages = {
-    key = "dotfiles.secrets.system-packages";
-    _file = ./secrets.nix;
-    imports = [
-      (
-        { pkgs, ... }:
-        {
-          environment.systemPackages = with pkgs; [
-            age
-            sops
-          ];
-        }
-      )
-    ];
-  };
-
-  homeManagerModule = {
-    key = "dotfiles.secrets.home-manager";
-    _file = ./secrets.nix;
-    imports = [
-      inputs.sops-nix.homeManagerModules.sops
-      (
-        { config, pkgs, ... }:
-        {
-          home.packages = with pkgs; [
-            age
-            sops
-          ];
-
-          sops.age.keyFile = lib.mkDefault "${config.xdg.configHome}/sops/age/keys.txt";
-        }
-      )
-    ];
-  };
+  tools = pkgs: [
+    pkgs.age
+    pkgs.sops
+  ];
 in
 {
   flake-file.inputs.sops-nix = {
@@ -42,28 +17,20 @@ in
   };
 
   den.aspects.secrets = {
+    os = { pkgs, ... }: { environment.systemPackages = tools pkgs; };
+
     nixos = {
-      key = "dotfiles.secrets.nixos";
-      _file = ./secrets.nix;
-      imports = [
-        inputs.sops-nix.nixosModules.sops
-        systemPackages
-        {
-          services.openssh.generateHostKeys = lib.mkDefault true;
-        }
-      ];
+      imports = [ inputs.sops-nix.nixosModules.sops ];
+      services.openssh.generateHostKeys = lib.mkDefault true;
     };
+    darwin.imports = [ inputs.sops-nix.darwinModules.sops ];
 
-    darwin = {
-      key = "dotfiles.secrets.darwin";
-      _file = ./secrets.nix;
-      imports = [
-        inputs.sops-nix.darwinModules.sops
-        systemPackages
-      ];
+    includes = [ den.aspects.secrets.home ];
+    provides.to-users.includes = [ den.aspects.secrets.home ];
+    home.homeManager = { config, pkgs, ... }: {
+      imports = [ inputs.sops-nix.homeManagerModules.sops ];
+      home.packages = tools pkgs;
+      sops.age.keyFile = lib.mkDefault "${config.xdg.configHome}/sops/age/keys.txt";
     };
-
-    homeManager = homeManagerModule;
-    provides.to-users.homeManager = homeManagerModule;
   };
 }

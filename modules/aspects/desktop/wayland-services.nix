@@ -1,3 +1,4 @@
+{ den, ... }:
 {
   den.aspects.desktop = {
     hyprsunset.homeManager =
@@ -27,10 +28,11 @@
           config,
           lib,
           pkgs,
+          user,
           ...
         }:
         let
-          notify = config.programs.ashell.enable;
+          notify = user.hasAspect den.aspects.status-bar;
           runtimePath = lib.makeBinPath (
             [
               pkgs.coreutils
@@ -48,7 +50,7 @@
               After = [
                 "graphical-session.target"
               ]
-              ++ lib.optional (notify && config.programs.ashell.systemd.enable) "ashell.service";
+              ++ lib.optional (notify && config.systemd.user.services ? ashell) "ashell.service";
               PartOf = [ "graphical-session.target" ];
             };
 

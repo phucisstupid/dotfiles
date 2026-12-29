@@ -1,18 +1,33 @@
+{ den, ... }:
 {
   den.aspects.multiplexer = {
     tmux.homeManager =
       {
         config,
         lib,
-        options,
         pkgs,
+        user,
         ...
       }:
       let
-        catppuccinTmuxEnabled =
-          (config.catppuccin.enable or false) && (config.catppuccin.tmux.enable or false);
+        hasCatppuccin = user.hasAspect den.aspects.appearance.catppuccin;
+        catppuccinTmuxEnabled = hasCatppuccin && config.catppuccin.enable && config.catppuccin.tmux.enable;
         accentName = config.catppuccin.accent or "mauve";
         accent = "#{@thm_${accentName}}";
+        statusBarEnabled = user.hasAspect den.aspects.status-bar;
+        dateTime = lib.optionalString (!statusBarEnabled) "  #[fg=#{@thm_fg}]%a %d %b  %H:%M";
+        statusRight =
+          if catppuccinTmuxEnabled then
+            ''
+              set -g status-right "#[fg=${accent}]#{?pane_in_mode,COPY  ,}#{?client_prefix,PREFIX  ,}#{?window_zoomed_flag,ZOOM  ,}#[fg=#{@thm_overlay_2}]#h${dateTime} "
+            ''
+          else if statusBarEnabled then
+            # Keep tmux's default window offsets and pane title without its clock.
+            ''
+              set -g status-right '#{?window_bigger,[#{window_offset_x}#,#{window_offset_y}] ,}"#{=21:pane_title}"'
+            ''
+          else
+            "set -gu status-right";
         # Piped fzf can appear as its parent shell while it has mouse reporting enabled.
         isShell = "#{m/r:^(fish|zsh|bash|sh|dash)$,#{pane_current_command}}";
         isEditorOrPicker = "#{m/ri:^[.]?(nvim(diff)?|fzf)(-wrapped)?$,#{pane_current_command}}";
@@ -21,7 +36,7 @@
           bind -n -N "Focus ${direction} pane" 'C-${key}' if-shell -F '${handlesNavigation}' { send-keys 'C-${key}' } { select-pane -${flag} }
           bind -T copy-mode-vi -N "Focus ${direction} pane" 'C-${key}' select-pane -${flag}
         '';
-        neovimNavigation = lib.optionalString config.programs.neovim.enable ''
+        neovimNavigation = lib.optionalString (user.hasAspect den.aspects.editor.lazyvim) ''
           ${bindPane "h" "L" "left"}
           ${bindPane "j" "D" "lower"}
           ${bindPane "k" "U" "upper"}
@@ -30,7 +45,6 @@
         '';
         tmuxStyle = lib.optionalString catppuccinTmuxEnabled ''
           set -g status-left "#[fg=#{@thm_bg},bg=${accent},bold] #S #[default] "
-          set -g status-right "#[fg=${accent}]#{?pane_in_mode,COPY  ,}#{?client_prefix,PREFIX  ,}#{?window_zoomed_flag,ZOOM  ,}#[fg=#{@thm_overlay_2}]#h  #[fg=#{@thm_fg}]%a %d %b  %H:%M "
           set -g window-status-format "#[fg=#{@thm_overlay_2}] #I:#W "
           set -g window-status-current-format "#[fg=${accent},bold] #I:#W "
 
@@ -70,10 +84,9 @@
             pkgs.coreutils
             pkgs.fzf
           ]
-          ++ lib.optional config.programs.zoxide.enable pkgs.zoxide
-          ++ lib.optional config.programs.fd.enable pkgs.fd
-          ++ lib.optional (!config.programs.fd.enable) pkgs.findutils
-          ++ lib.optional config.programs.eza.enable pkgs.eza
+          ++ lib.optional (user.hasAspect den.aspects.cli.zoxide) pkgs.zoxide
+          ++ [ (if user.hasAspect den.aspects.cli.fd then pkgs.fd else pkgs.findutils) ]
+          ++ lib.optional (user.hasAspect den.aspects.cli.eza) pkgs.eza
         );
       in
       {
@@ -117,6 +130,7 @@
               set -g set-titles-string "#h:#W"
 
               ${tmuxStyle}
+              ${statusRight}
               ${neovimNavigation}
 
               bind -N "Split pane left and right" | split-window -h -c "#{pane_current_path}"
@@ -132,7 +146,7 @@
             '';
           };
         }
-        // lib.optionalAttrs (options ? catppuccin.tmux.extraConfig) {
+        // lib.optionalAttrs hasCatppuccin {
           catppuccin.tmux.extraConfig = ''
             set -g @catppuccin_status_background "#{@thm_bg}"
             set -g @catppuccin_window_status_style "none"
