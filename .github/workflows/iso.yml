@@ -1,0 +1,51 @@
+name: Build lg-gram ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [iso/lg-gram]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Make room for the desktop closure and ISO
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /
+
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      - name: Build the live image
+        run: nix build --no-write-lock-file --option allow-import-from-derivation false .#lg-gram-iso
+
+      - name: Verify BIOS and UEFI boot entries and calculate SHA-256
+        run: |
+          nix shell --inputs-from . nixpkgs#xorriso -c xorriso \
+            -indev result/iso/*.iso -report_el_torito plain > boot-catalog.txt
+          cat boot-catalog.txt
+          grep -Eq 'El Torito boot img.*BIOS +y' boot-catalog.txt
+          grep -Eq 'El Torito boot img.*UEFI +y' boot-catalog.txt
+          mkdir dist
+          cp result/iso/*.iso dist/
+          cd dist
+          sha256sum -- *.iso | tee SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lg-gram-iso-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

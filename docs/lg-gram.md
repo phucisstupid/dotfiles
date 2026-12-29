@@ -1,4 +1,16 @@
-# lg-gram local hardware setup
+# lg-gram setup
+
+## Live ISO
+
+The [Build lg-gram ISO workflow](../.github/workflows/iso.yml) runs on pushes to `iso/lg-gram`. Once the workflow is on the default branch, you can also select **Actions → Build lg-gram ISO → Run workflow**.
+
+Download the `lg-gram-iso-<commit>` artifact from the completed run within seven days. Extract the ZIP and run `shasum -a 256 -c SHA256SUMS` in the extracted directory. Write the verified `.iso` to a spare USB drive. This erases the contents of that USB drive.
+
+Boot the USB to try the desktop without installing. The live session starts Hyprland as `phuclee` with Colemak-DH and passwordless sudo. Automatic locking, removable drive automounting and SSH are disabled. Press **Super+Enter** for a terminal, or **Ctrl+Alt+F2** for the installer console. Run `nmtui` to connect to Wi-Fi.
+
+The image includes this checkout at `/etc/dotfiles`, Disko and NixOS Facter. To install, open a terminal, run `bash` and `cd /etc/dotfiles`, then follow [Fresh install with Disko](#fresh-install-with-disko). You can use `sudo disko` and `sudo nixos-facter` directly in place of the two `sudo nix … run` commands. Use `path:/etc/dotfiles` for the dotfiles input to install this exact revision, then point it at your permanent checkout after boot. Installation requires internet access.
+
+## Existing NixOS installation
 
 Run these commands on the laptop from a running NixOS installation. NixOS Facter detects hardware and drivers. NixOS also needs the mount declarations for `/` and the boot partition from the laptop's hardware configuration.
 
