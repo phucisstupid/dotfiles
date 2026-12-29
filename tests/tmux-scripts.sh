@@ -28,6 +28,9 @@ cmd="${0##*/}"
 tab=$(printf '\t')
 
 case "$cmd" in
+sleep)
+	printf 'sleep %s\n' "$*" >>"$state_dir/tmux.log"
+	;;
 pmset)
 	cat "$state_dir/pmset.out"
 	;;
@@ -40,11 +43,16 @@ tmux)
 	case "$sub" in
 	display-message)
 		case "$*" in
+		*'#{client_key_table}'*) cat "$state_dir/client" ;;
 		*'#{prefix}'*) echo C-b ;;
 		*) echo '#1e1e2e #cdd6f4 #cba6f7 #313244 #bac2de #f9e2af #a6e3a1 #89b4fa' ;;
 		esac
 		;;
 	list-keys)
+		if [ "$1" = -T ]; then
+			printf '%s\n' '|' ',' 'h' 'H' 'C-l' 'M-1' 'S-Left' 'PPage' 'DC' 'BTab'
+			exit 0
+		fi
 		printf 'prefix\t|\t\tsplit-window -h\n'
 		printf 'root\tM-1\tFirst window\tselect-window -t 1\n'
 		printf 'prefix\t$\tRename session\tcommand-prompt { rename-session "%%%%" }\n'
@@ -167,7 +175,7 @@ esac
 EOF
 chmod +x "$stub_dir/stub"
 
-for command in pmset tmux fzf zoxide fd find eza; do
+for command in pmset tmux fzf zoxide fd find eza sleep; do
 	ln -s stub "$stub_dir/$command"
 done
 for command in awk cat cut ls sed sort; do
@@ -349,10 +357,12 @@ grep -qFx 'attach-session|SELF=<unset>|ORIG=<unset>|PATH=/user/orig/bin' "$state
 # 3. The key menu keeps the command for preview and replays the key on the invoking client.
 key_menu() {
 	: >"$state_dir/tmux.log"
-	PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$keys_script" mauve /dev/tty1 %7
+	PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" TMUX_SCRIPT_SELF=/bin/key-menu \
+		"$shell_bin" "$keys_script" mauve /dev/tty1 %7 "$@"
 }
 rm -f "$state_dir/fzf.out"
 key_menu
+[ "$(grep -c '^sleep ' "$state_dir/tmux.log")" -eq 0 ]
 [ "$(grep -c 'send-keys' "$state_dir/tmux.log")" -eq 0 ]
 grep -qF 'border:#cba6f7' "$state_dir/fzf_args.out"
 grep -qFx -- '--accept-nth=3,4' "$state_dir/fzf_args.out"
@@ -379,10 +389,71 @@ for pair in 'prefix |' 'root M-1' 'custom x' 'copy-mode-vi y' 'prefix ;'; do
 	printf '%s\t%s\n' "$table" "$key" >"$state_dir/fzf.out"
 	key_menu
 	[ "$table" != copy-mode-vi ] || grep -qFx 'tmux copy-mode -t %7' "$state_dir/tmux.log"
-	[ "$key" != ';' ] || key='\;'
-	grep -qFx "tmux display-popup -C -c /dev/tty1 ; switch-client -c /dev/tty1 -T $table ; send-keys -K -c /dev/tty1 -- $key" "$state_dir/tmux.log"
+	[ "$key" != ';' ] || key='\\;'
+	grep -qF "send-keys -K -c #{q:1} -- #{q:3} || : /dev/tty1 $table $key" "$state_dir/tmux.log"
 done
 
 printf 'root\tWheelUpPane\n' >"$state_dir/fzf.out"
 key_menu
+[ "$(grep -c 'send-keys' "$state_dir/tmux.log")" -eq 0 ]
+
+# A quick chord or a switch to another table must not open stale hints.
+for current in root move; do
+	echo "$current 120x34 120 35" >"$state_dir/client"
+	key_menu wait prefix 120x34
+	[ "$(sed -n '1p' "$state_dir/tmux.log")" = 'sleep 0.55' ]
+	[ "$(grep -c 'display-popup' "$state_dir/tmux.log")" -eq 0 ]
+done
+echo 'prefix 120x34 120 35' >"$state_dir/client"
+key_menu wait prefix 115x34
+[ "$(grep -c 'display-popup' "$state_dir/tmux.log")" -eq 0 ]
+key_menu wait prefix 120x34
+[ "$(sed -n '1p' "$state_dir/tmux.log")" = 'sleep 0.55' ]
+# Keep the same two-by-two panel against the bottom right at every client width.
+grep -qFx 'tmux switch-client -c /dev/tty1 -T root ; display-popup -BE -c /dev/tty1 -x 71 -y 35 -w 49 -h 19 /bin/key-menu mauve /dev/tty1 %7 prefix' "$state_dir/tmux.log"
+echo 'prefix 160x49 160 50' >"$state_dir/client"
+key_menu wait prefix 160x49
+grep -qF -- '-x 111 -y 50 -w 49 -h 19' "$state_dir/tmux.log"
+echo 'prefix 80x23 80 24' >"$state_dir/client"
+key_menu wait prefix 80x23
+grep -qF -- '-x 31 -y 24 -w 49 -h 19' "$state_dir/tmux.log"
+echo 'prefix 49x11 49 12' >"$state_dir/client"
+key_menu wait prefix 49x11
+grep -qF -- '-x 0 -y 12 -w 49 -h 11 /bin/key-menu mauve /dev/tty1 %7 prefix scroll' "$state_dir/tmux.log"
+echo 'move 120x34 120 35' >"$state_dir/client"
+key_menu wait move 120x34
+[ "$(sed -n '1p' "$state_dir/tmux.log")" = 'sleep 0.55' ]
+grep -qF -- '-x 71 -y 35 -w 49 -h 11 /bin/key-menu mauve /dev/tty1 %7 move' "$state_dir/tmux.log"
+for size in '48x23 48 24' '80x10 80 11'; do
+	echo "prefix $size" >"$state_dir/client"
+	key_menu wait prefix "${size%% *}" >/dev/null
+	grep -qF '? all shortcuts' "$state_dir/tmux.log"
+done
+
+# Hints accept a single key and preserve tmux case and modifier names.
+for pair in 'H H' 'ctrl-l C-l' 'alt-1 M-1' 'shift-Left S-Left' 'page-up PPage'; do
+	printf '%s\n  |  Split right\n' "${pair% *}" >"$state_dir/fzf.out"
+	key_menu prefix
+	grep -qF "/dev/tty1 prefix ${pair#* }" "$state_dir/tmux.log"
+done
+
+# The groups share rows in pairs, separated by one blank line.
+awk '
+	NR == 1 && /Panes.*Windows/ { pairs++ }
+	NR == 8 && /^$/ { gap++ }
+	NR == 9 && /Sessions.*Tools/ { pairs++ }
+	END { exit !(pairs == 2 && gap && NR == 15) }
+' "$state_dir/fzf.in"
+grep -qFx -- '--footer=?    All shortcuts     Esc  Cancel' "$state_dir/fzf_args.out"
+grep -qFx -- '--expect=|,h,H,ctrl-l,alt-1,shift-Left,page-up,delete,shift-tab' "$state_dir/fzf_args.out"
+printf '\n  |  Split right\n' >"$state_dir/fzf.out"
+key_menu prefix scroll
+grep -qFx -- '--border-label= C-b   Ctrl+j/k Scroll ' "$state_dir/fzf_args.out"
+grep -qFx -- '--footer=?    All shortcuts     Esc  Cancel' "$state_dir/fzf_args.out"
+grep -qF 'ctrl-j:offset-down,ctrl-k:offset-up,scroll-down:offset-down,scroll-up:offset-up' "$state_dir/fzf_args.out"
+[ "$(grep -c 'send-keys' "$state_dir/tmux.log")" -eq 0 ]
+rm -f "$state_dir/fzf.out"
+key_menu move
+grep -qFx -- '--footer=Arrows  Move to edge   Esc  Cancel' "$state_dir/fzf_args.out"
+awk 'NR == 1 && /Move.*Move and resize/ { pair++ } END { exit !(pair && NR == 7) }' "$state_dir/fzf.in"
 [ "$(grep -c 'send-keys' "$state_dir/tmux.log")" -eq 0 ]

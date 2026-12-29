@@ -75,6 +75,7 @@
           };
         tmuxKeys = mkDashBin "tmux-keybindings" ./_tmux-keybindings.sh [
           config.programs.tmux.package
+          pkgs.coreutils
           pkgs.fzf
           pkgs.gawk
         ];
@@ -132,6 +133,9 @@
               ${tmuxStyle}
               ${statusRight}
               ${neovimNavigation}
+
+              # Only schedule hints while the client is waiting for a prefix or move key.
+              set -ag status-right '#{?#{m/r:^(prefix|move)$,#{client_key_table}},#(${lib.getExe tmuxKeys} ${accentName} #{q:client_name} #{pane_id} wait #{client_key_table} #{pane_width}x#{pane_height}),}'
 
               bind -N "Split pane left and right" | split-window -h -c "#{pane_current_path}"
               bind -N "Split pane top and bottom" - split-window -v -c "#{pane_current_path}"
