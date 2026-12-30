@@ -2,11 +2,23 @@
 
 ## Live ISO
 
-The [Build lg-gram ISO workflow](../.github/workflows/iso.yml) runs on pushes to `iso/lg-gram`. Once the workflow is on the default branch, you can also select **Actions → Build lg-gram ISO → Run workflow**.
+### Flash the latest release from a Mac
 
-Download the `lg-gram-iso-<commit>` artifact from the completed run within seven days. Extract the ZIP and run `shasum -a 256 -c SHA256SUMS` in the extracted directory. Write the verified `.iso` to a spare USB drive. This erases the contents of that USB drive.
+Connect a spare USB drive and run this in Terminal. **Flashing erases the entire selected USB drive.**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/phucisstupid/dotfiles/iso/lg-gram/flash-usb.sh | /bin/bash
+```
+
+1. Enter the identifier of a listed USB drive, such as `disk4`. Press Enter without a selection to cancel.
+2. The [script](../flash-usb.sh) downloads the [latest release](https://github.com/phucisstupid/dotfiles/releases/latest) into `~/Downloads`, joins the parts and verifies SHA-256. It reuses a matching ISO if available.
+3. Check the drive name, capacity and partitions. Type the exact confirmation shown, then enter your Mac password if prompted. Wait for `USB ready` before unplugging the drive.
+
+### Boot the USB
 
 Boot the USB in UEFI mode to start the installer on the first console. The keyboard uses Colemak-DH. For a live desktop without installing, leave the disk number blank and press Enter, then press Enter again to start Hyprland. Legacy BIOS boots go directly to the desktop. The live session uses `phuclee` with passwordless sudo. Automatic locking, removable drive automounting and SSH are disabled.
+
+For an unreleased build, the [Build lg-gram ISO workflow](../.github/workflows/iso.yml) runs on pushes to `iso/lg-gram`. Download the `lg-gram-iso-<commit>` artifact within seven days, extract it, run `shasum -a 256 -c SHA256SUMS` in the extracted directory and flash the verified ISO manually.
 
 ### Guided installation
 
