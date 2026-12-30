@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Only source the pure selection and flake helpers. Never invoke the installer.
+# Source the helpers without invoking the installer.
 cd "$(dirname "$0")/.."
 # shellcheck source=modules/hosts/lg-gram/_install.sh
 source modules/hosts/lg-gram/_install.sh
@@ -52,8 +52,51 @@ fi
 
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
+if (disk_id "$work/disk-without-stable-id") &>/dev/null; then
+	die "Accepted a disk with no stable ID."
+fi
 device=/dev/disk/by-id/nvme-Test
 write_flake "$work" path:./dotfiles
 grep -Fq "device = \"$device\"" "$work/flake.nix"
 grep -Fq 'inputs.dotfiles.url = "path:./dotfiles"' "$work/flake.nix"
+
+# Use a disposable symlink and a stand-in for Disko. Simulate a replacement
+# with the same model, serial and path but a new kernel disk sequence.
+fixture=$original
+selected=$(jq -c '.blockdevices[0]' <<<"$fixture")
+disk="$work/nvme0n1"
+device="$work/by-id"
+touch "$disk"
+ln -s "$disk" "$device"
+sequence=12
+observed=$sequence
+findmnt() { echo /; }
+cat() {
+	[[ $1 == /sys/class/block/nvme0n1/diskseq ]] || die "Unexpected read."
+	echo "$observed"
+}
+read() {
+	builtin read -r "$@" || return 1
+	if [[ $replace == yes ]]; then observed=13; fi
+}
+mkdir -p "$work/partition/bin"
+stub="$work/partition/bin/disko-destroy-format-mount"
+command cat >"$stub" <<'EOF'
+#!/bin/sh
+printf "%s\n" "$*" >"$0.called"
+EOF
+chmod +x "$stub"
+replace=no
+for answer in '' no YES 'yes '; do
+	if (partition_disk) <<<"$answer" &>/dev/null || [[ -e $stub.called ]]; then
+		die "Unexpected wipe for '$answer'."
+	fi
+done
+replace=yes
+if (partition_disk) <<<yes &>/dev/null || [[ -e $stub.called ]]; then
+	die "Accepted a replacement disk during confirmation."
+fi
+replace=no
+partition_disk <<<yes >/dev/null
+grep -Fxq -- '--yes-wipe-all-disks' "$stub.called"
 echo 'LG Gram installer checks passed.'

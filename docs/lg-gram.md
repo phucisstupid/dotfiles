@@ -7,7 +7,7 @@
 Connect a spare USB drive and run this in Terminal. **Flashing erases the entire selected USB drive.**
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/phucisstupid/dotfiles/iso/lg-gram/flash-usb.sh | /bin/bash
+curl -fsSL https://raw.githubusercontent.com/phucisstupid/dotfiles/main/flash-usb.sh | /bin/bash
 ```
 
 1. Enter the identifier of a listed USB drive, such as `disk4`. Press Enter without a selection to cancel.
@@ -24,9 +24,9 @@ For an unreleased build, the [Build lg-gram ISO workflow](../.github/workflows/i
 
 **Back up the target disk first. This is a whole-disk installation and erases all partitions on the selected drive.** The original `lg-gram-2026-12-29` release only supports the [manual installation](#fresh-install-with-disko).
 
-1. At the automatic disk menu, choose the internal drive by number. USB, read-only and mounted disks are excluded.
+1. At the automatic disk menu, choose the internal drive by number. USB, read-only and mounted disks are excluded. The installer stops if the drive has no stable `/dev/disk/by-id` link.
 2. Internet access is required. If no connection is active, select your Wi-Fi network, enter its password and exit the connection menu.
-3. The installer detects hardware with Facter and builds the system from the bundled checkout before modifying any disk. Check the model, size and serial again at the Disko prompt. Type `yes` only if you want to erase this drive.
+3. The installer detects hardware with Facter and builds the system from the bundled checkout before modifying any disk. Check the model, size and serial at the erase prompt. Type `yes` only if you want to erase this drive. The installer rechecks the disk identity after confirmation and stops if it changed.
 4. Enter a LUKS disk passphrase, a root password and a password for `phuclee` when prompted. Wait for **Installation complete**, press Enter to power off, remove the USB and boot from the internal drive.
 
 **Ctrl+Alt+F1** returns to the installer and **Ctrl+Alt+F2** opens a separate console. If you cancelled before erasing the disk, you can reopen **Install NixOS on LG Gram** from the desktop launcher or run `install-lg-gram` in a terminal. These manual launch options also work on the earlier `lg-gram-2026-12-29-installer` release.
