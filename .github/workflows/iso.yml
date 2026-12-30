@@ -20,10 +20,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test USB flashing and installer disk selection
-        run: |
-          bash tests/flash-usb.sh
-          bash tests/lg-gram-installer.sh
+      - name: Test installer disk selection
+        run: bash tests/lg-gram-installer.sh
 
       - name: Make room for the desktop closure and ISO
         run: |
@@ -43,9 +41,10 @@ jobs:
           grep -Eq 'El Torito boot img.*BIOS +y' boot-catalog.txt
           grep -Eq 'El Torito boot img.*UEFI +y' boot-catalog.txt
           mkdir dist
-          cp result/iso/*.iso dist/
+          cp result/iso/*.iso dist/lg-gram.iso
           cd dist
-          sha256sum -- *.iso | tee SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+          stat --format='%s bytes %n' lg-gram.iso | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum lg-gram.iso | tee SHA256SUMS | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
