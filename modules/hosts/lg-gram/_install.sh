@@ -37,12 +37,12 @@ choose_disk() {
 disk_id() {
 	local link
 	for link in /dev/disk/by-id/*; do
-		if [[ $link =~ ^/dev/disk/by-id/[a-zA-Z0-9._:+-]+$ && $link -ef $1 ]]; then
+		if [[ $link =~ ^/dev/disk/by-id/[a-zA-Z0-9._:+-]+$ && -L $link && $link -ef $1 ]]; then
 			printf '%s\n' "$link"
 			return
 		fi
 	done
-	printf '%s\n' "$1"
+	die "No stable /dev/disk/by-id link for $1. Refusing to erase it."
 }
 
 check_target() {
@@ -51,7 +51,7 @@ check_target() {
 	if [[ -e /dev/mapper/cryptroot ]] || grep -Eq '^/mnt(/|$)' <<<"$targets"; then
 		die "A previous install may be mounted. Inspect /mnt and cryptroot before continuing."
 	fi
-	[[ $device -ef $disk && $(cat "/sys/class/block/${disk##*/}/diskseq") == "$sequence" ]] ||
+	[[ -L $device && $device -ef $disk && $(cat "/sys/class/block/${disk##*/}/diskseq") == "$sequence" ]] ||
 		die "The selected disk was disconnected."
 	eligible_disks | jq -e --argjson selected "$selected" 'index($selected) != null' >/dev/null ||
 		die "The selected disk changed or is in use."
@@ -77,7 +77,7 @@ EOF
 }
 
 prepare_system() {
-	local build="path:$cfg#nixosConfigurations.lg-gram.config.system.build"
+	local config="path:$cfg#nixosConfigurations.lg-gram.config"
 	echo "Checking network and preparing the system before erasing anything."
 	if ! nm-online -q -t 5; then
 		nmtui connect
@@ -91,8 +91,25 @@ prepare_system() {
 	nixos-facter -o "$cfg/facter.json"
 	chmod 600 "$cfg/facter.json"
 	write_flake "$cfg" path:./dotfiles
-	nix build --out-link "$work/system" "$build.toplevel"
-	nix build --out-link "$work/partition" "$build.destroyFormatMount"
+	# The single confirmation below must cover exactly the selected disk.
+	nix eval --json "$config.disko.devices.disk" --apply 'builtins.mapAttrs (_: d: d.device)' |
+		jq -e --arg device "$device" '. == {main: $device}' >/dev/null ||
+		die "Disko does not target the selected disk exclusively."
+	nix build --out-link "$work/system" "$config.system.build.toplevel"
+	nix build --out-link "$work/partition" "$config.system.build.destroyFormatMount"
+}
+
+partition_disk() {
+	local answer
+	check_target
+	lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS "$disk"
+	printf 'This will destroy all data on %s. Check the disk before continuing.\n' "$device"
+	IFS= read -rp "Type 'yes' to continue, anything else to abort: " answer || die "Cancelled."
+	[[ $answer == yes ]] || die "Cancelled."
+
+	# Recheck identity after the last interactive pause and before Disko writes.
+	check_target
+	"$work/partition/bin/disko-destroy-format-mount" --yes-wipe-all-disks
 }
 
 setup_checkout() {
@@ -129,12 +146,7 @@ main() {
 	trap 'rm -rf -- "$work"' EXIT
 	cfg="$work/config"
 	prepare_system
-	check_target
-
-	lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS "$disk"
-	echo "Target: $device. Check the disk, then confirm the wipe and choose your LUKS passphrase."
-	# Disko prompts for explicit confirmation and handles the passphrase itself.
-	"$work/partition/bin/disko-destroy-format-mount"
+	partition_disk
 	for path in /mnt /mnt/boot /mnt/home /mnt/nix /mnt/var/log; do
 		mountpoint -q "$path" || die "Disko did not mount $path."
 	done

@@ -36,13 +36,19 @@ verified() {
 }
 
 download_iso() {
-	local asset expected number=1
-	# Keep a previous release if GitHub reuses its filename.
-	for image in "$HOME/Downloads/$iso" "$HOME/Downloads/$tag.iso"; do
-		if [[ ! -e $image && ! -L $image ]]; then break; fi
-		if [[ -f $image && ! -L $image ]] && verified "$image"; then return; fi
+	local asset candidate expected number=1
+	# Remember the first free path, but prefer a verified copy at either name.
+	image=
+	for candidate in "$HOME/Downloads/$iso" "$HOME/Downloads/$tag.iso"; do
+		if [[ -f $candidate && ! -L $candidate ]] && verified "$candidate"; then
+			image=$candidate
+			return
+		fi
+		if [[ -z $image && ! -e $candidate && ! -L $candidate ]]; then
+			image=$candidate
+		fi
 	done
-	[[ ! -e $image && ! -L $image ]] || die "Move the mismatched file $image aside and retry."
+	[[ -n $image ]] || die "Both ISO paths are occupied. Move $HOME/Downloads/$iso aside and retry."
 
 	partial=$(mktemp "$HOME/Downloads/.lg-gram.XXXXXX")
 	trap 'rm -f "$partial"' EXIT
