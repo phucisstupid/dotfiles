@@ -1,4 +1,41 @@
-# lg-gram local hardware setup
+# lg-gram setup
+
+## Live ISO
+
+### Flash the latest release from a Mac
+
+Connect a spare USB drive and run this in Terminal. **Flashing erases the entire selected USB drive.**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/phucisstupid/dotfiles/iso/lg-gram/flash-usb.sh | /bin/bash
+```
+
+1. Enter the identifier of a listed USB drive, such as `disk4`. Press Enter without a selection to cancel.
+2. The [script](../flash-usb.sh) downloads the [latest release](https://github.com/phucisstupid/dotfiles/releases/latest) into `~/Downloads`, joins the parts and verifies SHA-256. It reuses a matching ISO if available.
+3. Check the drive name, capacity and partitions. Type the exact confirmation shown, then enter your Mac password if prompted. Wait for `USB ready` before unplugging the drive.
+
+### Boot the USB
+
+Boot the USB in UEFI mode to start the installer on the first console. The keyboard uses Colemak-DH. For a live desktop without installing, leave the disk number blank and press Enter, then press Enter again to start Hyprland. Legacy BIOS boots go directly to the desktop. The live session uses `phuclee` with passwordless sudo. Automatic locking, removable drive automounting and SSH are disabled.
+
+For an unreleased build, the [Build lg-gram ISO workflow](../.github/workflows/iso.yml) runs on pushes to `iso/lg-gram`. Download the `lg-gram-iso-<commit>` artifact within seven days, extract it, run `shasum -a 256 -c SHA256SUMS` in the extracted directory and flash the verified ISO manually.
+
+### Guided installation
+
+**Back up the target disk first. This is a whole-disk installation and erases all partitions on the selected drive.** The original `lg-gram-2026-12-29` release only supports the [manual installation](#fresh-install-with-disko).
+
+1. At the automatic disk menu, choose the internal drive by number. USB, read-only and mounted disks are excluded.
+2. Internet access is required. If no connection is active, select your Wi-Fi network, enter its password and exit the connection menu.
+3. The installer detects hardware with Facter and builds the system from the bundled checkout before modifying any disk. Check the model, size and serial again at the Disko prompt. Type `yes` only if you want to erase this drive.
+4. Enter a LUKS disk passphrase, a root password and a password for `phuclee` when prompted. Wait for **Installation complete**, press Enter to power off, remove the USB and boot from the internal drive.
+
+**Ctrl+Alt+F1** returns to the installer and **Ctrl+Alt+F2** opens a separate console. If you cancelled before erasing the disk, you can reopen **Install NixOS on LG Gram** from the desktop launcher or run `install-lg-gram` in a terminal. These manual launch options also work on the earlier `lg-gram-2026-12-29-installer` release.
+
+Unlock the disk with the LUKS passphrase, then sign in as `phuclee`. The installed system uses the ISO snapshot stored under `/etc/nixos`. The installer also prepares a separate checkout of `main` in `~/dotfiles`, the local flake in `~/.config/lg-gram-nixos` and the `dotfiles` command. Review changes with `dotfiles build` before switching to the checkout. Keep the hardware report out of Git.
+
+If an installation fails after partitioning, leave the mounts in place. Do not run the erase step again. If `/mnt/etc/nixos/flake.nix` is present and all five filesystems are mounted, you can retry with `sudo nixos-install --flake path:/mnt/etc/nixos#lg-gram`, then set the user password and follow the manual post-install steps below.
+
+## Existing NixOS installation
 
 Run these commands on the laptop from a running NixOS installation. NixOS Facter detects hardware and drivers. NixOS also needs the mount declarations for `/` and the boot partition from the laptop's hardware configuration.
 
@@ -101,6 +138,7 @@ Then install NixOS to `/mnt`:
 
 ```sh
 sudo nixos-install --flake "path:$local_flake#lg-gram"
+sudo nixos-enter --root /mnt -c 'passwd phuclee'
 ```
 
 After the first boot, clone this repository to a permanent location such as `~/dotfiles`. Copy the hardware flake to a directory you own so the launcher can update it.

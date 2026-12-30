@@ -4,7 +4,8 @@
     {
       assertions = [
         {
-          assertion = config.hardware.facter.reportPath != null;
+          assertion =
+            config.system.nixos.variant_id == "installer" || config.hardware.facter.reportPath != null;
           message = ''
             Missing NixOS Facter report (`hardware.facter.reportPath` is unset).
             Generate it in your local hardware flake with `./dotfiles facter -H ${config.networking.hostName}`
