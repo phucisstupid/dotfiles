@@ -23,19 +23,19 @@ curl() {
 	case "$url" in
 	https://api.github.com/repos/phucisstupid/dotfiles/releases/latest)
 		if [[ $scenario == single ]]; then
-			echo '{"tag_name":"lg-gram-new","assets":[{"name":"lg-gram-new.iso","state":"uploaded"}]}'
+			echo '{"tag_name":"lg-gram-release","assets":[{"name":"lg-gram-new.iso","state":"uploaded"}]}'
 			return
 		fi
-		echo '{"tag_name":"lg-gram-new","assets":[
+		echo '{"tag_name":"lg-gram-release","assets":[
 			{"name":"lg-gram-new.iso.part02","state":"uploaded"},
 			{"name":"lg-gram-new.iso.part01","state":"uploaded"}]}'
 		;;
-	https://github.com/phucisstupid/dotfiles/releases/download/lg-gram-new/SHA256SUMS)
+	https://github.com/phucisstupid/dotfiles/releases/download/lg-gram-release/SHA256SUMS)
 		echo "${checksum%% *}  lg-gram-new.iso"
 		;;
 	*/lg-gram-new.iso) printf firstsecond ;;
 	*/lg-gram-new.iso.part01)
-		[[ $scenario != cached ]] || die "Downloaded an already verified ISO."
+		[[ $scenario != cached* ]] || die "Downloaded an already verified ISO."
 		printf first
 		;;
 	*/lg-gram-new.iso.part02)
@@ -80,7 +80,11 @@ run_case() {
 	local scenario=$1 choice=${2:-disk4} answer=${3:-ERASE disk4} status
 	HOME="$work/$scenario"
 	mkdir -p "$HOME/Downloads"
-	if [[ $scenario == cached ]]; then printf firstsecond >"$HOME/Downloads/lg-gram-new.iso"; fi
+	case "$scenario" in
+	cached) printf firstsecond >"$HOME/Downloads/lg-gram-new.iso" ;;
+	cached-alternate) printf firstsecond >"$HOME/Downloads/lg-gram-release.iso" ;;
+	collision) printf previous >"$HOME/Downloads/lg-gram-new.iso" ;;
+	esac
 	set +e
 	(
 		set -e
@@ -89,7 +93,7 @@ run_case() {
 $answer" >"$HOME/log" 2>&1
 	status=$?
 	set -e
-	if [[ $scenario == success || $scenario == single || $scenario == cached ]]; then
+	if [[ $scenario == success || $scenario == single || $scenario == cached* || $scenario == collision ]]; then
 		[[ $status == 0 && -f $HOME/ejected && $(cat "$HOME/written") == firstsecond ]] || {
 			cat "$HOME/log" >&2
 			die "Expected a complete write and eject."
@@ -103,6 +107,11 @@ $answer" >"$HOME/log" 2>&1
 run_case success
 run_case single
 run_case cached
+run_case cached-alternate
+[[ ! -e $HOME/Downloads/lg-gram-new.iso ]]
+run_case collision
+[[ $(cat "$HOME/Downloads/lg-gram-new.iso") == previous ]]
+[[ $(cat "$HOME/Downloads/lg-gram-release.iso") == firstsecond ]]
 run_case internal disk0
 run_case partition disk4s1
 run_case cancel disk4 'ERASE disk5'
