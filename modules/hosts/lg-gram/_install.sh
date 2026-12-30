@@ -79,7 +79,10 @@ EOF
 prepare_system() {
 	local build="path:$cfg#nixosConfigurations.lg-gram.config.system.build"
 	echo "Checking network and preparing the system before erasing anything."
-	nm-online -q -t 5 || nmtui
+	if ! nm-online -q -t 5; then
+		nmtui connect
+		nm-online -q -t 15 || die "Connect to the internet and try again."
+	fi
 	GIT_TERMINAL_PROMPT=0 git clone --quiet --branch main https://github.com/phucisstupid/dotfiles.git "$work/checkout"
 
 	# Install exactly the bundled snapshot. The separate main checkout is for future updates.

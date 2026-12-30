@@ -21,6 +21,19 @@ let
         ];
         text = builtins.readFile ./_install.sh;
       };
+      installCommand = lib.getExe' installer installer.name;
+      # greetd runs this once on tty1, before the live desktop needs a GPU.
+      liveSession = pkgs.writeShellScript "lg-gram-live-session" ''
+        if [[ -d /sys/firmware/efi ]]; then
+          printf '\033[2J\033[HLG Gram NixOS installer  |  Colemak-DH keyboard\n\n'
+          if TERM=linux ${installCommand}; then
+            read -rp 'Press Enter to power off, then remove the USB. ' && exec sudo systemctl poweroff
+          else
+            read -rp 'Press Enter to open the live desktop. '
+          fi
+        fi
+        exec ${den.hosts.x86_64-linux.lg-gram.greetdCommand}
+      '';
     in
     {
       imports = [ (modulesPath + "/installer/cd-dvd/installation-cd-base.nix") ];
@@ -40,7 +53,7 @@ let
           inherit (installer) name;
           desktopName = "Install NixOS on LG Gram";
           icon = "drive-harddisk";
-          exec = "${lib.getExe pkgs.ghostty} --wait-after-command -e ${installer}/bin/${installer.name}";
+          exec = "${lib.getExe pkgs.ghostty} --wait-after-command -e ${installCommand}";
           categories = [ "System" ];
         })
       ];
@@ -48,11 +61,11 @@ let
       services = {
         greetd.settings.initial_session = {
           user = "phuclee";
-          command = den.hosts.x86_64-linux.lg-gram.greetdCommand;
+          command = toString liveSession;
         };
         openssh.enable = false;
         getty.helpLine = lib.mkForce ''
-          Run install-lg-gram for a guided installation. Run nmtui to connect to Wi-Fi.
+          The UEFI installer opens on tty1 (Ctrl+Alt+F1). Run nmtui to connect to Wi-Fi.
         '';
       };
 

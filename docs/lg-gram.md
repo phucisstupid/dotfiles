@@ -6,16 +6,18 @@ The [Build lg-gram ISO workflow](../.github/workflows/iso.yml) runs on pushes to
 
 Download the `lg-gram-iso-<commit>` artifact from the completed run within seven days. Extract the ZIP and run `shasum -a 256 -c SHA256SUMS` in the extracted directory. Write the verified `.iso` to a spare USB drive. This erases the contents of that USB drive.
 
-Boot the USB to try the desktop without installing. The live session starts Hyprland as `phuclee` with Colemak-DH and passwordless sudo. Automatic locking, removable drive automounting and SSH are disabled. Press **Super+Enter** for a terminal, or **Ctrl+Alt+F2** for the installer console. Run `nmtui` to connect to Wi-Fi.
+Boot the USB in UEFI mode to start the installer on the first console. The keyboard uses Colemak-DH. For a live desktop without installing, leave the disk number blank and press Enter, then press Enter again to start Hyprland. Legacy BIOS boots go directly to the desktop. The live session uses `phuclee` with passwordless sudo. Automatic locking, removable drive automounting and SSH are disabled.
 
 ### Guided installation
 
 **Back up the target disk first. This is a whole-disk installation and erases all partitions on the selected drive.** The original `lg-gram-2026-12-29` release only supports the [manual installation](#fresh-install-with-disko).
 
-1. Boot the guided installer ISO in UEFI mode. Connect to the internet with Ethernet or `nmtui`.
-2. Open **Install NixOS on LG Gram** in the launcher or run `install-lg-gram` in a terminal. Choose the internal drive by number. Press Enter without a number to cancel. USB, read-only and mounted disks are excluded.
+1. At the automatic disk menu, choose the internal drive by number. USB, read-only and mounted disks are excluded.
+2. Internet access is required. If no connection is active, select your Wi-Fi network, enter its password and exit the connection menu.
 3. The installer detects hardware with Facter and builds the system from the bundled checkout before modifying any disk. Check the model, size and serial again at the Disko prompt. Type `yes` only if you want to erase this drive.
-4. Enter a LUKS disk passphrase, a root password and a password for `phuclee` when prompted. The keyboard uses Colemak-DH. Wait for **Installation complete**, power off, remove the USB and boot from the internal drive.
+4. Enter a LUKS disk passphrase, a root password and a password for `phuclee` when prompted. Wait for **Installation complete**, press Enter to power off, remove the USB and boot from the internal drive.
+
+**Ctrl+Alt+F1** returns to the installer and **Ctrl+Alt+F2** opens a separate console. If you cancelled before erasing the disk, you can reopen **Install NixOS on LG Gram** from the desktop launcher or run `install-lg-gram` in a terminal. These manual launch options also work on the earlier `lg-gram-2026-12-29-installer` release.
 
 Unlock the disk with the LUKS passphrase, then sign in as `phuclee`. The installed system uses the ISO snapshot stored under `/etc/nixos`. The installer also prepares a separate checkout of `main` in `~/dotfiles`, the local flake in `~/.config/lg-gram-nixos` and the `dotfiles` command. Review changes with `dotfiles build` before switching to the checkout. Keep the hardware report out of Git.
 
