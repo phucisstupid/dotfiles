@@ -53,7 +53,7 @@ let
           if ${lib.getExe' installer installer.name}; then
             read -rp 'Press Enter to power off, then remove the USB. ' && sudo systemctl poweroff
           else
-            echo 'Recovery shell. Run nmtui for Wi-Fi or install-lg-gram to start over.'
+            echo 'Recovery shell. Use nmtui for Wi-Fi. If you cancelled before erasing, run install-lg-gram to retry.'
           fi
         fi
       '';

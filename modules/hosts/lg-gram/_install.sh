@@ -95,7 +95,8 @@ prepare_system() {
 	nix eval --json "$config.disko.devices.disk" --apply 'builtins.mapAttrs (_: d: d.device)' |
 		jq -e --arg device "$device" '. == {main: $device}' >/dev/null ||
 		die "Disko does not target the selected disk exclusively."
-	nix build --out-link "$work/system" "$config.system.build.toplevel"
+	# The live store is in RAM. Check the plan here and build the desktop on the SSD.
+	nix build --dry-run --no-link "$config.system.build.toplevel"
 	nix build --out-link "$work/partition" "$config.system.build.destroyFormatMount"
 }
 
@@ -103,6 +104,7 @@ partition_disk() {
 	local answer
 	check_target
 	lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS "$disk"
+	echo "Stay connected to the internet. The desktop downloads after the disk is erased."
 	printf 'This will destroy all data on %s. Check the disk before continuing.\n' "$device"
 	IFS= read -rp "Type 'yes' to continue, anything else to abort: " answer || die "Cancelled."
 	[[ $answer == yes ]] || die "Cancelled."
@@ -154,7 +156,7 @@ main() {
 	cp -R "$cfg" /mnt/etc/nixos
 
 	echo "Installing NixOS. Set the root password when prompted."
-	nixos-install --system "$(readlink -f "$work/system")"
+	nixos-install --flake path:/mnt/etc/nixos#lg-gram
 	echo "Set the desktop password for phuclee."
 	nixos-enter --root /mnt -c 'passwd phuclee'
 	setup_checkout
