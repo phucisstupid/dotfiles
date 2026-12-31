@@ -46,9 +46,12 @@ checkout, and apply the configuration.
 
 ### Linux (NixOS)
 
-Follow the [lg-gram setup guide](docs/lg-gram.md) for an existing NixOS system
-or a fresh Disko installation. Keep the hardware report and mount declarations
-in a local flake outside this repository.
+For a fresh install,
+[download the LG Gram ISO](https://github.com/phucisstupid/dotfiles/releases/latest/download/lg-gram.iso)
+and follow the [setup guide](docs/lg-gram.md). The minimal USB installer sets
+up the full Hyprland desktop. For an
+[existing NixOS system](docs/lg-gram.md#existing-nixos-installation), keep the
+hardware report and mount declarations in a local flake outside this repository.
 
 ## Usage
 

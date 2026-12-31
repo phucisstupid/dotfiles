@@ -20,12 +20,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test USB flashing and installer disk selection
-        run: |
-          bash tests/flash-usb.sh
-          bash tests/lg-gram-installer.sh
+      - name: Test installer keyboard and disk selection
+        run: bash tests/lg-gram-installer.sh
 
-      - name: Make room for the desktop closure and ISO
+      - name: Make room for the installer build
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           df -h /
@@ -43,9 +41,10 @@ jobs:
           grep -Eq 'El Torito boot img.*BIOS +y' boot-catalog.txt
           grep -Eq 'El Torito boot img.*UEFI +y' boot-catalog.txt
           mkdir dist
-          cp result/iso/*.iso dist/
+          cp result/iso/*.iso dist/lg-gram.iso
           cd dist
-          sha256sum -- *.iso | tee SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+          stat --format='%s bytes %n' lg-gram.iso | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum lg-gram.iso | tee SHA256SUMS | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -54,3 +53,42 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  publish:
+    needs: iso
+    if: github.ref == 'refs/heads/iso/lg-gram' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lg-gram-iso-${{ github.sha }}
+
+      - name: Check the complete image before publishing
+        run: |
+          sha256sum -c SHA256SUMS
+          bytes=$(stat -c %s lg-gram.iso)
+          if (( bytes == 0 || bytes >= 2000000000 )); then
+            echo "::error::Expected a single ISO under 2 GB, got $bytes bytes. Keeping the previous release."
+            exit 1
+          fi
+
+      - name: Publish the ISO and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="lg-gram-$(date -u +%F)-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT"
+          base="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag"
+          cat > notes.md <<EOF
+          **[Download lg-gram.iso]($base/lg-gram.iso)** · [SHA-256 checksum]($base/SHA256SUMS)
+
+          Verify the image, flash it to a spare USB drive and boot in **UEFI mode**. The installer opens automatically. Press Enter for **US QWERTY**, or select Colemak-DH or Dvorak. The choice also applies to disk unlock, login and Hyprland. Enter 0 at the keyboard menu for a recovery shell.
+
+          **Back up the laptop first. Confirming the erase deletes every partition on the selected drive.** Stay online after the erase so NixOS can download and install the full Hyprland desktop.
+
+          [Installation and recovery guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/lg-gram.md) · [Build details]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)
+          EOF
+          gh release create "$tag" lg-gram.iso SHA256SUMS --target "$GITHUB_SHA" \
+            --title "LG Gram · Minimal NixOS installer" --notes-file notes.md --latest

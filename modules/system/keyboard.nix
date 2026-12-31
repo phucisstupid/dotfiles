@@ -1,30 +1,34 @@
-{ den, ... }:
+{ den, lib, ... }:
 let
-  mkLayout = variant: {
+  mkLayout = defaultVariant: {
     nixos = {
-      services.xserver.xkb.variant = variant;
+      services.xserver.xkb.variant = lib.mkDefault defaultVariant;
       console.useXkbConfig = true;
     };
 
     provides.to-users.homeManager =
       {
-        lib,
+        osConfig,
         pkgs,
         user,
         ...
       }:
+      let
+        # Follow the console layout, including overrides in the local hardware flake.
+        inherit (osConfig.services.xserver.xkb) layout variant;
+      in
       lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
         wayland.windowManager = {
           hyprland.settings = lib.mkIf (user.hasAspect den.aspects.window-manager.hyprland) {
             config.input = {
-              kb_layout = "us";
+              kb_layout = layout;
               kb_variant = variant;
             };
           };
 
           niri.settings = lib.mkIf (user.hasAspect den.aspects.window-manager.niri) {
             input.keyboard.xkb = {
-              layout = "us";
+              inherit layout;
             }
             // lib.optionalAttrs (variant != "") { inherit variant; };
           };

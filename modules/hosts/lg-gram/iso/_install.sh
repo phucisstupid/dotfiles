@@ -6,6 +6,27 @@ die() {
 	exit 1
 }
 
+choose_keyboard() {
+	local choice
+	echo "Choose a keyboard for installation, disk unlock and the desktop."
+	echo "  1) US QWERTY (default)    2) Colemak-DH    3) Dvorak"
+	while true; do
+		read -rp "Keyboard number (Enter for US QWERTY, 0 for recovery) > " choice || die "Cancelled."
+		case "$choice" in
+		'' | 1) keyboard_variant='' ;;
+		2) keyboard_variant=colemak_dh ;;
+		3) keyboard_variant=dvorak ;;
+		0) die "Cancelled." ;;
+		*)
+			echo "Enter 1, 2, 3 or 0."
+			continue
+			;;
+		esac
+		loadkeys "/etc/lg-gram-keymaps/${keyboard_variant:-qwerty}.map" || die "Could not set the keyboard."
+		return
+	done
+}
+
 # Include children so a mounted partition, swap, or active device mapper
 # disqualifies the entire disk. Disko identifies the new partitions by label.
 eligible_disks() {
@@ -68,6 +89,7 @@ write_flake() {
         {
           disko.devices.disk.main.device = "$device";
           hardware.facter.reportPath = ./facter.json;
+          services.xserver.xkb.variant = "$keyboard_variant";
         }
       ];
     };
@@ -95,7 +117,8 @@ prepare_system() {
 	nix eval --json "$config.disko.devices.disk" --apply 'builtins.mapAttrs (_: d: d.device)' |
 		jq -e --arg device "$device" '. == {main: $device}' >/dev/null ||
 		die "Disko does not target the selected disk exclusively."
-	nix build --out-link "$work/system" "$config.system.build.toplevel"
+	# The live store is in RAM. Check the plan here and build the desktop on the SSD.
+	nix build --dry-run --no-link "$config.system.build.toplevel"
 	nix build --out-link "$work/partition" "$config.system.build.destroyFormatMount"
 }
 
@@ -103,6 +126,7 @@ partition_disk() {
 	local answer
 	check_target
 	lsblk -o NAME,SIZE,MODEL,SERIAL,FSTYPE,MOUNTPOINTS "$disk"
+	echo "Stay connected to the internet. The desktop downloads after the disk is erased."
 	printf 'This will destroy all data on %s. Check the disk before continuing.\n' "$device"
 	IFS= read -rp "Type 'yes' to continue, anything else to abort: " answer || die "Cancelled."
 	[[ $answer == yes ]] || die "Cancelled."
@@ -136,6 +160,7 @@ main() {
 	exec 9>/run/install-lg-gram.lock
 	flock -n 9 || die "Another installer is running."
 
+	choose_keyboard
 	selected=$(choose_disk)
 	disk=$(jq -r .path <<<"$selected")
 	device=$(disk_id "$disk")
@@ -154,7 +179,7 @@ main() {
 	cp -R "$cfg" /mnt/etc/nixos
 
 	echo "Installing NixOS. Set the root password when prompted."
-	nixos-install --system "$(readlink -f "$work/system")"
+	nixos-install --flake path:/mnt/etc/nixos#lg-gram
 	echo "Set the desktop password for phuclee."
 	nixos-enter --root /mnt -c 'passwd phuclee'
 	setup_checkout

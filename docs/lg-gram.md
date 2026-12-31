@@ -2,41 +2,46 @@
 
 ## Live ISO
 
-### Flash the latest release from a Mac
+### Download and flash the ISO
 
-Connect a spare USB drive and run this in Terminal. **Flashing erases the entire
-selected USB drive.**
+Download [lg-gram.iso](https://github.com/phucisstupid/dotfiles/releases/latest/download/lg-gram.iso)
+and [SHA256SUMS](https://github.com/phucisstupid/dotfiles/releases/latest/download/SHA256SUMS)
+from the [latest release](https://github.com/phucisstupid/dotfiles/releases/latest).
+The ISO boots into a text installer with networking and a recovery shell.
+The installed system includes Hyprland and your desktop apps.
+
+On macOS or Linux, run this in an empty directory to download and verify the
+image.
 
 ```sh
-curl -fsSL \
-  https://raw.githubusercontent.com/phucisstupid/dotfiles/main/flash-usb.sh |
-  /bin/bash
+base=https://github.com/phucisstupid/dotfiles/releases/latest/download
+curl -fL --fail-early -O "$base/lg-gram.iso" -O "$base/SHA256SUMS" &&
+  shasum -a 256 -c SHA256SUMS
 ```
 
-1. Enter the identifier of a listed USB drive, such as `disk4`. Press Enter
-   without a selection to cancel.
-2. The [script](../flash-usb.sh) downloads the
-   [latest release](https://github.com/phucisstupid/dotfiles/releases/latest)
-   into `~/Downloads`, joins the parts and verifies SHA-256. It reuses a
-   matching ISO if available.
-3. Check the drive name, capacity and partitions. Type the exact confirmation
-   shown, then enter your Mac password if prompted. Wait for `USB ready` before
-   unplugging the drive.
+On Linux you can also use `sha256sum -c SHA256SUMS`. On Windows, run
+`Get-FileHash .\lg-gram.iso -Algorithm SHA256` in PowerShell and compare the
+result with `SHA256SUMS`.
+
+Use [Etcher](https://etcher.balena.io/) to write the verified image to a spare
+USB drive. **Flashing erases the selected USB drive.** Check the drive name and
+capacity before writing.
 
 ### Boot the USB
 
-Boot the USB in UEFI mode to start the installer on the first console. The
-keyboard uses Colemak-DH. For a live desktop without installing, leave the disk
-number blank and press Enter, then press Enter again to start Hyprland. Legacy
-BIOS boots go directly to the desktop. The live session uses `phuclee` with
-passwordless sudo. Automatic locking, removable drive automounting and SSH are
-disabled.
+Boot the USB in UEFI mode to start the installer on the first console. Press
+Enter for **US QWERTY**, type `2` for Colemak-DH or `3` for Dvorak. The layout
+applies immediately, including for Wi-Fi and password prompts. The installer
+saves it in both generated flakes for disk unlock, login and Hyprland.
 
-For an unreleased build, the
-[Build lg-gram ISO workflow](../.github/workflows/iso.yml) runs on pushes to
-`iso/lg-gram`. Download the `lg-gram-iso-<commit>` artifact within seven days,
-extract it, run `shasum -a 256 -c SHA256SUMS` in the extracted directory and
-flash the verified ISO manually.
+For a recovery shell, enter `0` at the keyboard menu or leave the disk number
+blank and press Enter. Legacy BIOS boots go directly to the shell. The live
+user is `nixos` with passwordless sudo. SSH is disabled.
+
+The [Build lg-gram ISO workflow](../.github/workflows/iso.yml) runs on pushes
+to `iso/lg-gram` or manually from GitHub Actions. Successful builds from
+`iso/lg-gram` or `main` under 2 GB publish a single ISO and checksum as a
+GitHub release.
 
 ### Guided installation
 
@@ -44,25 +49,25 @@ flash the verified ISO manually.
 all partitions on the selected drive.** The original `lg-gram-2026-12-29`
 release only supports the [manual installation](#fresh-install-with-disko).
 
-1. At the automatic disk menu, choose the internal drive by number. USB,
-   read-only and mounted disks are excluded. The installer stops if the drive
-   has no stable `/dev/disk/by-id` link.
+1. At the disk menu, choose the internal drive by number. USB, read-only and
+   mounted disks are excluded. The installer stops if the drive has no stable
+   `/dev/disk/by-id` link.
 2. Internet access is required. If no connection is active, select your Wi-Fi
    network, enter its password and exit the connection menu.
-3. The installer detects hardware with Facter and builds the system from the
-   bundled checkout before modifying any disk. Check the model, size and serial
-   at the erase prompt. Type `yes` only if you want to erase this drive. The
-   installer rechecks the disk identity after confirmation and stops if it
+3. The installer detects hardware with Facter, checks the bundled configuration
+   and prepares Disko before modifying any disk. Check the model, size and
+   serial at the erase prompt. Type `yes` only if you want to erase this drive.
+   The installer rechecks the disk identity after confirmation and stops if it
    changed.
-4. Enter a LUKS disk passphrase, a root password and a password for `phuclee`
-   when prompted. Wait for **Installation complete**, press Enter to power off,
-   remove the USB and boot from the internal drive.
+4. Enter a LUKS disk passphrase. **Stay online after the erase.** NixOS
+   downloads and builds the full desktop on the target drive.
+5. Set the root password and a password for `phuclee` when prompted. Wait for
+   **Installation complete**, press Enter to power off, remove the USB and
+   boot from the internal drive.
 
 **Ctrl+Alt+F1** returns to the installer and **Ctrl+Alt+F2** opens a separate
-console. If you cancelled before erasing the disk, you can reopen **Install
-NixOS on LG Gram** from the desktop launcher or run `install-lg-gram` in a
-terminal. These manual launch options also work on the earlier
-`lg-gram-2026-12-29-installer` release.
+console. If you cancelled before erasing the disk, run `install-lg-gram` from
+the recovery shell to try again. Run `nmtui` to set up Wi-Fi manually.
 
 Unlock the disk with the LUKS passphrase, then sign in as `phuclee`. The
 installed system uses the ISO snapshot stored under `/etc/nixos`. The installer

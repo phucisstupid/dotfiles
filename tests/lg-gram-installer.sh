@@ -56,9 +56,52 @@ if (disk_id "$work/disk-without-stable-id") &>/dev/null; then
 	die "Accepted a disk with no stable ID."
 fi
 device=/dev/disk/by-id/nvme-Test
+loadkeys() { loaded=$1; }
+for choice in '' 1 2 3; do
+	case "$choice" in
+	2) expected=colemak_dh ;;
+	3) expected=dvorak ;;
+	*) expected='' ;;
+	esac
+	choose_keyboard <<<"$choice" >/dev/null
+	[[ $loaded == "/etc/lg-gram-keymaps/${expected:-qwerty}.map" ]]
+	write_flake "$work" path:./dotfiles
+	grep -Fq "services.xserver.xkb.variant = \"$expected\";" "$work/flake.nix"
+done
+if (choose_keyboard) <<<0 &>/dev/null; then
+	die "Recovery mode continued with installation."
+fi
+if (
+	loadkeys() { return 1; }
+	choose_keyboard
+) <<<2 &>/dev/null; then
+	die "Allowed installation after the keymap failed to load."
+fi
+choose_keyboard <<<$'invalid\n1' >/dev/null
+[[ $keyboard_variant == '' ]]
 write_flake "$work" path:./dotfiles
 grep -Fq "device = \"$device\"" "$work/flake.nix"
 grep -Fq 'inputs.dotfiles.url = "path:./dotfiles"' "$work/flake.nix"
+
+# Keep the full desktop out of the RAM-backed live store before partitioning.
+(
+	cfg="$work/config"
+	nm-online() { :; }
+	git() { :; }
+	cp() { :; }
+	nixos-facter() { touch "$2"; }
+	nix() {
+		case "$1" in
+		eval) jq -n --arg device "$device" '{main: $device}' ;;
+		build) echo "$*" >>"$work/builds" ;;
+		*) die "Unexpected nix command." ;;
+		esac
+	}
+	prepare_system
+	config="path:$cfg#nixosConfigurations.lg-gram.config"
+	[[ $(cat "$work/builds") == "build --dry-run --no-link $config.system.build.toplevel
+build --out-link $work/partition $config.system.build.destroyFormatMount" ]]
+)
 
 # Use a disposable symlink and a stand-in for Disko. Simulate a replacement
 # with the same model, serial and path but a new kernel disk sequence.
