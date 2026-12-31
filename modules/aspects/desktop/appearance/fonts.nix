@@ -38,10 +38,6 @@
               { font-family = defaultName; } // defaultSizes [ "font-size" ]
             );
 
-            hyprlock.settings.input-field.font_family = mkIf (
-              isLinux && user.hasAspect den.aspects.screen-locker.hyprlock
-            ) defaultName;
-
             kitty.font = mkIf (user.hasAspect den.aspects.terminal.kitty) (
               {
                 name = defaultName;

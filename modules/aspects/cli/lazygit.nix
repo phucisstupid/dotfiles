@@ -7,7 +7,6 @@
         settings = {
           update.method = "never";
           gui = {
-            border = "rounded";
             expandFocusedSidePanel = true;
             showBottomLine = false;
             showRandomTip = false;

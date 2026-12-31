@@ -1,24 +1,4 @@
 { den, ... }:
-let
-  asDefault = {
-    includes = [ den.aspects.browser.helium ];
-    homeManager =
-      { lib, pkgs, ... }:
-      {
-        home.sessionVariables.BROWSER = "helium";
-        xdg.mimeApps = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-          enable = lib.mkDefault true;
-          defaultApplications = {
-            "text/html" = "helium.desktop";
-            "x-scheme-handler/http" = "helium.desktop";
-            "x-scheme-handler/https" = "helium.desktop";
-            "x-scheme-handler/about" = "helium.desktop";
-            "x-scheme-handler/unknown" = "helium.desktop";
-          };
-        };
-      };
-  };
-in
 {
   # TODO: Remove this input once nixpkgs packages Helium for both hosts.
   flake-file.inputs.helium = {
@@ -27,7 +7,25 @@ in
   };
 
   den.aspects.browser = {
-    default.helium = asDefault;
+    default.helium = {
+      includes = [ den.aspects.browser.helium ];
+      homeManager =
+        { lib, pkgs, ... }:
+        {
+          home.sessionVariables.BROWSER = "helium";
+          xdg.mimeApps = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+            enable = lib.mkDefault true;
+            defaultApplications = lib.genAttrs [
+              "text/html"
+              "x-scheme-handler/http"
+              "x-scheme-handler/https"
+              "x-scheme-handler/about"
+              "x-scheme-handler/unknown"
+            ] (_: "helium.desktop");
+          };
+        };
+    };
+
     helium.homeManager =
       {
         config,

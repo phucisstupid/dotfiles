@@ -34,9 +34,7 @@ in
           package = lib.mkIf isDarwin pkgs.ghostty-bin;
           settings = {
             mouse-hide-while-typing = true;
-          }
-          // lib.optionalAttrs isDarwin {
-            macos-option-as-alt = true;
+            macos-option-as-alt = lib.mkIf isDarwin true;
           };
         };
       };

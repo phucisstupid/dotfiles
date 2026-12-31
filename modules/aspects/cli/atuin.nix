@@ -10,7 +10,6 @@ in
         inline_height = 20;
         filter_mode_shell_up_key_binding = "directory";
         show_help = false;
-        update_check = false;
         history_filter = [
           "^secret"
           ''\b${secretVar}=''

@@ -81,7 +81,6 @@
                 input.touchpad.natural_scroll = true;
                 xwayland.force_zero_scaling = true;
                 scrolling = {
-                  focus_fit_method = 1;
                   explicit_column_widths = "0.33333, 0.5, 0.66667";
                   wrap_focus = false;
                   wrap_swapcol = false;

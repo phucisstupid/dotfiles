@@ -22,6 +22,20 @@ in
       stripHash = lib.removePrefix "#";
       argb = hex: "0xff${stripHash hex}";
       isLight = flavor == "latte";
+      ansiColors =
+        background: foreground:
+        map stripHash [
+          background
+          colors.red
+          colors.green
+          colors.yellow
+          colors.blue
+          colors.pink
+          colors.teal
+          foreground
+        ];
+      liminePalette =
+        background: lib.mkDefault (lib.concatStringsSep ";" (ansiColors background colors.text));
     in
     {
       nixos =
@@ -38,30 +52,8 @@ in
               helpColorBright = lib.mkDefault (stripHash accentHex);
             };
             graphicalTerminal = {
-              palette = lib.mkDefault (
-                lib.concatMapStringsSep ";" stripHash [
-                  colors.base
-                  colors.red
-                  colors.green
-                  colors.yellow
-                  colors.blue
-                  colors.pink
-                  colors.teal
-                  colors.text
-                ]
-              );
-              brightPalette = lib.mkDefault (
-                lib.concatMapStringsSep ";" stripHash [
-                  colors.surface2
-                  colors.red
-                  colors.green
-                  colors.yellow
-                  colors.blue
-                  colors.pink
-                  colors.teal
-                  colors.text
-                ]
-              );
+              palette = liminePalette colors.base;
+              brightPalette = liminePalette colors.surface2;
               background = lib.mkDefault (stripHash colors.base);
               foreground = lib.mkDefault (stripHash colors.text);
               brightBackground = lib.mkDefault (stripHash colors.surface2);
@@ -70,26 +62,7 @@ in
           };
 
           console.colors = lib.mkIf config.console.enable (
-            lib.mkDefault (
-              map stripHash [
-                colors.base
-                colors.red
-                colors.green
-                colors.yellow
-                colors.blue
-                colors.pink
-                colors.teal
-                colors.subtext1
-                colors.surface2
-                colors.red
-                colors.green
-                colors.yellow
-                colors.blue
-                colors.pink
-                colors.teal
-                colors.subtext0
-              ]
-            )
+            lib.mkDefault (ansiColors colors.base colors.subtext1 ++ ansiColors colors.surface2 colors.subtext0)
           );
         };
 

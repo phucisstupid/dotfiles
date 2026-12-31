@@ -14,11 +14,8 @@
       let
         brightnessctl = lib.getExe pkgs.brightnessctl;
         dpmsCmd = action: "hyprctl dispatch 'hl.dsp.dpms({ action = \"${action}\" })'";
-        fontFamily =
-          let
-            mono = config.fonts.fontconfig.defaultFonts.monospace;
-          in
-          if mono != [ ] then lib.head mono else "Maple Mono NF";
+        mono = config.fonts.fontconfig.defaultFonts.monospace;
+        fontFamily = lib.mkOptionDefault (if mono == [ ] then "Maple Mono NF" else lib.head mono);
         lockSession = "loginctl lock-session";
         hasCatppuccin = user.hasAspect den.aspects.appearance.catppuccin;
         themed = hasCatppuccin && config.catppuccin.enable && config.catppuccin.hyprlock.enable;
@@ -46,11 +43,9 @@
               label = {
                 text = "$TIME";
                 color = lib.mkIf themed "$text";
-                font_family = lib.mkOptionDefault fontFamily;
+                font_family = fontFamily;
                 font_size = 96;
                 position = "0, 180";
-                halign = "center";
-                valign = "center";
               };
 
               input-field = {
@@ -59,7 +54,7 @@
                 inner_color = lib.mkIf themed "$surface0";
                 outer_color = lib.mkIf themed "$accent";
 
-                font_family = lib.mkOptionDefault "Maple Mono NF";
+                font_family = fontFamily;
                 font_color = lib.mkIf themed "$text";
 
                 placeholder_text = "Enter Password";

@@ -35,7 +35,7 @@ Set per-account overrides under `den.users`. This example changes the font size 
 
 Each profile selects `status-bar` separately from the desktop preset. The aspect enables [SketchyBar](../modules/aspects/desktop/status-bars/sketchybar.nix) on macOS and [Ashell](../modules/aspects/desktop/status-bars/ashell.nix) on Linux.
 
-[tmux](../modules/aspects/terminal/multiplexers.nix) hides the date and time when the profile includes `status-bar`. To restore them, remove `status-bar` from the profile's `includes` list, apply the configuration, and reload tmux. [LazyVim](../modules/aspects/editors/lazyvim.nix) always hides the lualine clock.
+[tmux](../modules/aspects/terminal/multiplexers.nix) shows the remote hostname over SSH. In local sessions, profiles without `status-bar` show the date and time, followed by the battery icon and percentage when available. Apply the configuration and reload tmux after changing this setting. [LazyVim](../modules/aspects/editors/lazyvim.nix) always hides the lualine clock.
 
 ## Adding a host
 

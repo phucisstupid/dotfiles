@@ -23,29 +23,26 @@ let
     ];
   };
 
-  launcherSrc = lib.fileset.toSource {
-    root = ../..;
-    fileset = lib.fileset.unions [
-      ../../dotfiles
-      ../../tests/dotfiles-host.sh
-    ];
-  };
-  automountSrc = lib.fileset.toSource {
-    root = ../..;
-    fileset = lib.fileset.unions [
-      ../../modules/aspects/desktop/_automount.sh
-      ../../tests/automount.sh
-    ];
-  };
-  tmuxScriptsSrc = lib.fileset.toSource {
-    root = ../..;
-    fileset = lib.fileset.unions [
-      ../../modules/aspects/terminal/_tmux-battery.sh
-      ../../modules/aspects/terminal/_tmux-keybindings.sh
-      ../../modules/aspects/terminal/_sesh.sh
-      ../../tests/tmux-scripts.sh
-    ];
-  };
+  checkSource =
+    paths:
+    lib.fileset.toSource {
+      root = ../..;
+      fileset = lib.fileset.unions paths;
+    };
+  launcherSrc = checkSource [
+    ../../dotfiles
+    ../../tests/dotfiles-host.sh
+  ];
+  automountSrc = checkSource [
+    ../../modules/aspects/desktop/_automount.sh
+    ../../tests/automount.sh
+  ];
+  tmuxScriptsSrc = checkSource [
+    ../../modules/aspects/terminal/_tmux-battery.sh
+    ../../modules/aspects/terminal/_tmux-keybindings.sh
+    ../../modules/aspects/terminal/_sesh.sh
+    ../../tests/tmux-scripts.sh
+  ];
 in
 {
   den.schema.flake-system.includes = [ den.aspects.dotfiles-checks ];

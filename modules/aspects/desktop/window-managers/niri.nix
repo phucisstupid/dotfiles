@@ -14,6 +14,13 @@
         cursorTheme = if hasPointerCursor then config.home.pointerCursor.name else "capitaine-cursors";
         titledBind = title: action: action // { _props.hotkey-overlay-title = title; };
         noctaliaBind = title: action: titledBind title { spawn-sh = noctaliaCommand action; };
+        # Ctrl moves the same column or window that the plain shortcut focuses.
+        movementBinds = lib.concatMapAttrs (
+          key: target: {
+            "Mod+${key}"."focus-${target}" = { };
+            "Mod+Ctrl+${key}"."move-${target}" = { };
+          }
+        );
         wheelBind = action: {
           _props.cooldown-ms = 150;
           ${action} = { };
@@ -94,24 +101,6 @@
               # Window Movement and Focus
               "Mod+Q".close-window = { };
 
-              "Mod+Left".focus-column-left = { };
-              "Mod+H".focus-column-left = { };
-              "Mod+Right".focus-column-right = { };
-              "Mod+L".focus-column-right = { };
-              "Mod+Up".focus-window-up = { };
-              "Mod+K".focus-window-up = { };
-              "Mod+Down".focus-window-down = { };
-              "Mod+J".focus-window-down = { };
-
-              "Mod+Ctrl+Left".move-column-left = { };
-              "Mod+Ctrl+H".move-column-left = { };
-              "Mod+Ctrl+Right".move-column-right = { };
-              "Mod+Ctrl+L".move-column-right = { };
-              "Mod+Ctrl+Up".move-window-up = { };
-              "Mod+Ctrl+K".move-window-up = { };
-              "Mod+Ctrl+Down".move-window-down = { };
-              "Mod+Ctrl+J".move-window-down = { };
-
               "Mod+Home".focus-column-first = { };
               "Mod+End".focus-column-last = { };
               "Mod+Ctrl+Home".move-column-to-first = { };
@@ -146,16 +135,6 @@
               "Mod+Ctrl+WheelScrollDown" = wheelBind "move-column-to-workspace-down";
               "Mod+Ctrl+WheelScrollUp" = wheelBind "move-column-to-workspace-up";
 
-              "Mod+WheelScrollRight".focus-column-right = { };
-              "Mod+WheelScrollLeft".focus-column-left = { };
-              "Mod+Ctrl+WheelScrollRight".move-column-right = { };
-              "Mod+Ctrl+WheelScrollLeft".move-column-left = { };
-
-              "Mod+Shift+WheelScrollDown".focus-column-right = { };
-              "Mod+Shift+WheelScrollUp".focus-column-left = { };
-              "Mod+Ctrl+Shift+WheelScrollDown".move-column-right = { };
-              "Mod+Ctrl+Shift+WheelScrollUp".move-column-left = { };
-
               "Mod+Tab".focus-workspace-previous = { };
 
               # Layout Controls
@@ -180,10 +159,7 @@
               "Ctrl+Shift+3".screenshot-window = { };
 
               # Emergency Escape Key
-              "Mod+Escape" = {
-                _props.allow-inhibiting = false;
-                toggle-keyboard-shortcuts-inhibit = { };
-              };
+              "Mod+Escape".toggle-keyboard-shortcuts-inhibit = { };
 
               # Exit / Power
               "Ctrl+Alt+Delete".quit = { };
@@ -192,6 +168,20 @@
                 _props.repeat = false;
                 toggle-overview = { };
               };
+            }
+            // movementBinds {
+              H = "column-left";
+              J = "window-down";
+              K = "window-up";
+              L = "column-right";
+              Left = "column-left";
+              Down = "window-down";
+              Up = "window-up";
+              Right = "column-right";
+              WheelScrollLeft = "column-left";
+              WheelScrollRight = "column-right";
+              "Shift+WheelScrollUp" = "column-left";
+              "Shift+WheelScrollDown" = "column-right";
             }
             //
               lib.mapAttrs
@@ -214,11 +204,11 @@
                   XF86MonBrightnessUp = "brightness-up";
                   XF86MonBrightnessDown = "brightness-down";
                 }
-            // builtins.listToAttrs (
-              builtins.concatMap (n: [
-                (lib.nameValuePair "Mod+${toString n}" { focus-workspace = n; })
-                (lib.nameValuePair "Mod+Shift+${toString n}" { move-column-to-workspace = n; })
-              ]) (lib.range 1 9)
+            // lib.mergeAttrsList (
+              map (n: {
+                "Mod+${toString n}".focus-workspace = n;
+                "Mod+Shift+${toString n}".move-column-to-workspace = n;
+              }) (lib.range 1 9)
             );
 
             # Window & Layer Rules

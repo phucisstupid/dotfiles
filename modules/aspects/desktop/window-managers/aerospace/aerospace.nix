@@ -15,6 +15,12 @@
       }:
       let
         mod = "alt";
+        directionKeys = modifier: action: {
+          "${modifier}-h" = action "left";
+          "${modifier}-j" = action "down";
+          "${modifier}-k" = action "up";
+          "${modifier}-l" = action "right";
+        };
         terminal = config.home.sessionVariables.TERMINAL or "Terminal";
         openNewWindow = pkgs.runCommandCC "open-new-window" { } ''
           $CC -O2 -fobjc-arc -framework AppKit -framework ApplicationServices \
@@ -49,14 +55,6 @@
                 "${mod}-shift-enter" = "exec-and-forget ${openNewWindow}";
                 "${mod}-slash" = "layout tiles horizontal vertical";
                 "${mod}-f" = "fullscreen";
-                "${mod}-h" = "focus left";
-                "${mod}-j" = "focus down";
-                "${mod}-k" = "focus up";
-                "${mod}-l" = "focus right";
-                "${mod}-shift-h" = "move left";
-                "${mod}-shift-j" = "move down";
-                "${mod}-shift-k" = "move up";
-                "${mod}-shift-l" = "move right";
                 "${mod}-minus" = "resize smart -50";
                 "${mod}-equal" = "resize smart +50";
                 "${mod}-tab" = "workspace-back-and-forth";
@@ -64,23 +62,24 @@
                 "${mod}-shift-semicolon" = "mode service";
                 "${mod}-shift-f" = "fullscreen --no-outer-gaps";
               }
-              // builtins.listToAttrs (
-                builtins.concatMap (n: [
-                  (lib.nameValuePair "${mod}-${n}" "workspace ${n}")
-                  (lib.nameValuePair "${mod}-shift-${n}" "move-node-to-workspace ${n}")
-                ]) (map toString (lib.range 1 5))
+              // directionKeys mod (direction: "focus ${direction}")
+              // directionKeys "${mod}-shift" (direction: "move ${direction}")
+              // lib.mergeAttrsList (
+                map (n: {
+                  "${mod}-${n}" = "workspace ${n}";
+                  "${mod}-shift-${n}" = "move-node-to-workspace ${n}";
+                }) (map toString (lib.range 1 5))
               );
-              service.binding = lib.mapAttrs (_: actions: actions ++ [ "mode main" ]) {
-                esc = [ ];
-                b = [ "balance-sizes" ];
-                r = [ "flatten-workspace-tree" ];
-                f = [ "layout floating tiling" ];
-                backspace = [ "close-all-windows-but-current" ];
-                "${mod}-shift-h" = [ "join-with left" ];
-                "${mod}-shift-j" = [ "join-with down" ];
-                "${mod}-shift-k" = [ "join-with up" ];
-                "${mod}-shift-l" = [ "join-with right" ];
-              };
+              service.binding = lib.mapAttrs (_: actions: actions ++ [ "mode main" ]) (
+                {
+                  esc = [ ];
+                  b = [ "balance-sizes" ];
+                  r = [ "flatten-workspace-tree" ];
+                  f = [ "layout floating tiling" ];
+                  backspace = [ "close-all-windows-but-current" ];
+                }
+                // directionKeys "${mod}-shift" (direction: [ "join-with ${direction}" ])
+              );
             };
           };
         };

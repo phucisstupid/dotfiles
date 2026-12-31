@@ -14,20 +14,16 @@
           ++ lib.filter (lib.hasPrefix "/etc/ssh/") (map (k: k.path) config.services.openssh.hostKeys)
         );
 
-        sshHostKeyFiles = lib.concatMap (path: [
-          {
-            file = path;
-            how = "symlink";
-            inInitrd = true;
-            configureParent = true;
-          }
-          {
-            file = "${path}.pub";
-            how = "symlink";
-            inInitrd = true;
-            configureParent = true;
-          }
-        ]) sshHostKeyPaths;
+        initrdFile = file: {
+          inherit file;
+          how = "symlink";
+          inInitrd = true;
+          configureParent = true;
+        };
+        privateDirectory = directory: {
+          inherit directory;
+          mode = "0700";
+        };
       in
       {
         imports = [ inputs.preservation.nixosModules.preservation ];
@@ -58,14 +54,12 @@
 
           preserveAt."/persist" = {
             files = [
-              {
-                file = "/etc/machine-id";
-                inInitrd = true;
-                how = "symlink";
-                configureParent = true;
-              }
+              (initrdFile "/etc/machine-id")
             ]
-            ++ sshHostKeyFiles;
+            ++ lib.concatMap (path: [
+              (initrdFile path)
+              (initrdFile "${path}.pub")
+            ]) sshHostKeyPaths;
 
             directories = [
               {
@@ -74,18 +68,9 @@
               }
               "/var/lib/systemd"
               "/var/lib/NetworkManager"
-              {
-                directory = "/etc/NetworkManager/system-connections";
-                mode = "0700";
-              }
-              {
-                directory = "/var/lib/bluetooth";
-                mode = "0700";
-              }
-              {
-                directory = "/var/lib/fprint";
-                mode = "0700";
-              }
+              (privateDirectory "/etc/NetworkManager/system-connections")
+              (privateDirectory "/var/lib/bluetooth")
+              (privateDirectory "/var/lib/fprint")
               "/var/lib/upower"
             ];
           };

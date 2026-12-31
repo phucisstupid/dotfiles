@@ -2,11 +2,7 @@
 let
   mkLayout = variant: {
     nixos = {
-      services.xserver.xkb = {
-        layout = "us";
-        inherit variant;
-      };
-
+      services.xserver.xkb.variant = variant;
       console.useXkbConfig = true;
     };
 
