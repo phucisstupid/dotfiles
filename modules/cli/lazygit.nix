@@ -1,6 +1,12 @@
+{ den, ... }:
 {
   den.aspects.cli.lazygit.homeManager =
-    { pkgs, ... }:
+    {
+      lib,
+      pkgs,
+      user,
+      ...
+    }:
     {
       programs.lazygit = {
         enable = true;
@@ -15,7 +21,7 @@
         };
       };
 
-      programs.yazi = {
+      programs.yazi = lib.mkIf (user.hasAspect den.aspects.cli.yazi) {
         plugins = {
           inherit (pkgs.yaziPlugins) lazygit;
         };

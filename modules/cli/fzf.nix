@@ -28,7 +28,7 @@
             "--preview 'eza --tree --color=always --icons=always --level=2 {} | head -200'"
           ];
         };
-        tmux = {
+        tmux = lib.mkIf (user.hasAspect den.aspects.multiplexer.tmux) {
           enableShellIntegration = true;
           shellIntegrationOptions = [ "-p 80%,60%" ];
         };
