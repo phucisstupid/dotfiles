@@ -32,11 +32,12 @@ presets.
 
 - [`tui`](../modules/presets/tui.nix) selects tmux and the command-line tools.
 - [`desktop`](../modules/presets/desktop.nix) selects Ghostty, Helium,
-  `appearance.catppuccin`, and `appearance.font`. It defines the default theme
-  and font for both users.
+  [`appearance.catppuccin`](../modules/desktop/appearance/themes/themes.nix),
+  and [`appearance.font`](../modules/desktop/appearance/fonts.nix).
 
-Set per-account overrides under `den.users`. This example changes the font size
-for `wow` and the theme flavor for `phuclee`.
+The theme and font modules each define their own defaults. Set per-account
+overrides under `den.users`. This example changes the font size for `wow` and the
+theme flavor for `phuclee`.
 
 ```nix
 {

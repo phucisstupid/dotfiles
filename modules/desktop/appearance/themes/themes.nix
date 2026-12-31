@@ -13,6 +13,17 @@ in
     inputs.nixpkgs.follows = "nixpkgs";
   };
 
+  den.schema.user.options.catppuccin = {
+    flavor = lib.mkOption {
+      type = lib.types.str;
+      default = "mocha";
+    };
+    accent = lib.mkOption {
+      type = lib.types.str;
+      default = "mauve";
+    };
+  };
+
   den.aspects.appearance.catppuccin =
     { user, ... }:
     let

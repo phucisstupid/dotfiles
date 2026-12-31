@@ -9,7 +9,8 @@ One Nix flake configures the `MacBook-Air` (Apple Silicon macOS) and `lg-gram`
 | --- | --- |
 | Machines and system settings | [`modules/hosts/`](modules/hosts/) |
 | A user's shell, editor, window manager, or desktop apps | [`modules/users/`](modules/users/) |
-| Shared desktop apps, fonts, and theme | [`modules/presets/desktop.nix`](modules/presets/desktop.nix) |
+| Shared desktop selection | [`modules/presets/desktop.nix`](modules/presets/desktop.nix) |
+| Font and theme defaults | [`modules/desktop/appearance/`](modules/desktop/appearance/) |
 | Shared multiplexer and CLI tools | [`modules/presets/tui.nix`](modules/presets/tui.nix) |
 | Individual program settings | [Feature folders in `modules/`](modules/) |
 | Flake setup, shared defaults, and formatting | [`modules/core/`](modules/core/) |
