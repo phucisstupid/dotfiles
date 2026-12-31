@@ -5,8 +5,11 @@ test_dir=$(mktemp -d)
 test_dir=$(cd "$test_dir" && pwd -P)
 trap 'rm -rf "$test_dir"' EXIT
 
-script=$(cd "$(dirname "$0")/.." && pwd -P)/modules/aspects/desktop/_automount.sh
+repo=$(cd "$(dirname "$0")/.." && pwd -P)
+script="$repo/modules/desktop/wayland-services/_automount.sh"
 shell_bin=${AUTOMOUNT_SHELL:-$(command -v sh)}
+"$shell_bin" -n "$script"
+
 stub_dir="$test_dir/stubs"
 state_dir="$test_dir/state"
 mkdir -p "$stub_dir" "$state_dir"

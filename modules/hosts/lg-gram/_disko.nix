@@ -1,10 +1,13 @@
 { lib, ... }@args:
 let
   device = args.device or "/dev/nvme0n1";
-  btrfsMountOptions = [
-    "compress=zstd"
-    "noatime"
-  ];
+  subvolume = mountpoint: {
+    inherit mountpoint;
+    mountOptions = [
+      "compress=zstd"
+      "noatime"
+    ];
+  };
 in
 {
   disko.devices.disk.main = {
@@ -33,22 +36,10 @@ in
               type = "btrfs";
               extraArgs = [ "-f" ];
               subvolumes = {
-                "@" = {
-                  mountpoint = "/";
-                  mountOptions = btrfsMountOptions;
-                };
-                "@home" = {
-                  mountpoint = "/home";
-                  mountOptions = btrfsMountOptions;
-                };
-                "@nix" = {
-                  mountpoint = "/nix";
-                  mountOptions = btrfsMountOptions;
-                };
-                "@log" = {
-                  mountpoint = "/var/log";
-                  mountOptions = btrfsMountOptions;
-                };
+                "@" = subvolume "/";
+                "@home" = subvolume "/home";
+                "@nix" = subvolume "/nix";
+                "@log" = subvolume "/var/log";
               };
             };
           };
