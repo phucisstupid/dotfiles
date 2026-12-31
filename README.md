@@ -1,6 +1,7 @@
 # Dotfiles
 
-One Nix flake configures the `MacBook-Air` (Apple Silicon macOS) and `lg-gram` (x86_64 NixOS).
+One Nix flake configures the `MacBook-Air` (Apple Silicon macOS) and `lg-gram`
+(x86_64 NixOS).
 
 ## Where to make changes
 
@@ -13,7 +14,8 @@ One Nix flake configures the `MacBook-Air` (Apple Silicon macOS) and `lg-gram` (
 | Individual program settings | [`modules/aspects/`](modules/aspects/) |
 | Flake setup, shared defaults, and formatting | [`modules/core/`](modules/core/) |
 
-The [architecture guide](docs/architecture.md) explains how these files fit together and [how to add a host](docs/architecture.md#adding-a-host).
+The [architecture guide](docs/architecture.md) explains how these files fit
+together and [how to add a host](docs/architecture.md#adding-a-host).
 
 ## Installation
 
@@ -26,13 +28,16 @@ cd dotfiles
 
 ### macOS
 
-If needed, install Determinate Nix. The launcher verifies the package signature, Apple notarization, and Determinate Systems team ID before running the installer.
+If needed, install Determinate Nix. The launcher verifies the package signature,
+Apple notarization, and Determinate Systems team ID before running the
+installer.
 
 ```sh
 ./dotfiles install-nix
 ```
 
-For the existing `MacBook-Air` setup, open a new terminal, return to the checkout, and apply the configuration.
+For the existing `MacBook-Air` setup, open a new terminal, return to the
+checkout, and apply the configuration.
 
 ```sh
 ./dotfiles switch
@@ -40,7 +45,9 @@ For the existing `MacBook-Air` setup, open a new terminal, return to the checkou
 
 ### Linux (NixOS)
 
-Follow the [lg-gram setup guide](docs/lg-gram.md) for an existing NixOS system or a fresh Disko installation. Keep the hardware report and mount declarations in a local flake outside this repository.
+Follow the [lg-gram setup guide](docs/lg-gram.md) for an existing NixOS system
+or a fresh Disko installation. Keep the hardware report and mount declarations
+in a local flake outside this repository.
 
 ## Usage
 
@@ -48,16 +55,27 @@ Run `./dotfiles` from the repo, or use `dotfiles` once it’s on your `PATH`.
 
 | Command | What it does |
 | --- | --- |
-| `dotfiles build` | Show the package diff without activating the new configuration. |
+| `dotfiles build` | Show the package diff without activating the build. |
 | `dotfiles switch` | Build and apply the configuration for this host. |
-| `dotfiles update` | Fast-forward a clean `main` checkout and switch. On Linux, also refresh the local flake’s `dotfiles` input. |
-| `dotfiles check` | Run the script tests and formatting checks, then evaluate the host for the current platform with import from derivation disabled. |
+| `dotfiles update` | Fast-forward a clean `main` checkout and switch. |
+| `dotfiles check` | Test scripts, check formatting and evaluate the host. |
 | `dotfiles fmt` | Format and lint Nix, shell scripts and GitHub workflows. |
 | `dotfiles clean --dry` | Preview cleanup before running `dotfiles clean`. |
-| `dotfiles facter` | Generate or refresh the Linux hardware report in the local flake. Keep it out of Git. |
+| `dotfiles facter` | Generate or refresh the local Linux hardware report. |
 
-Use `-H <hostname>` to select a different host for `build`, `switch`, `update` or `facter`. On Linux, these commands use `$XDG_CONFIG_HOME/<host>-nixos` (usually `~/.config/<host>-nixos`). Set `DOTFILES_LOCAL_FLAKE` to override that path.
+On Linux, `dotfiles update` also refreshes the local flake’s `dotfiles` input.
+Keep the generated `facter.json` out of Git.
 
-For `build`, `switch`, `update` and `clean`, use `-- <args>` to pass extra flags to `nh`. The `fmt` command passes its arguments to `nix fmt`.
+`dotfiles check` evaluates the host for the current platform with import from
+derivation disabled.
 
-Cleanup uses `--keep 5 --keep-since 7d --keep-one` for Nix generations. On macOS, it also runs `mo clean` and `mo optimize` after Nix cleanup succeeds.
+Use `-H <hostname>` to select a different host for `build`, `switch`, `update`
+or `facter`. On Linux, these commands use `$XDG_CONFIG_HOME/<host>-nixos`
+(usually `~/.config/<host>-nixos`). Set `DOTFILES_LOCAL_FLAKE` to override that
+path.
+
+For `build`, `switch`, `update` and `clean`, use `-- <args>` to pass extra flags
+to `nh`. The `fmt` command passes its arguments to `nix fmt`.
+
+Cleanup uses `--keep 5 --keep-since 7d --keep-one` for Nix generations. On
+macOS, it also runs `mo clean` and `mo optimize` after Nix cleanup succeeds.
