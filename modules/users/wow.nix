@@ -6,6 +6,5 @@
     tui
     desktop
     window-manager.aerospace
-    status-bar
   ];
 }

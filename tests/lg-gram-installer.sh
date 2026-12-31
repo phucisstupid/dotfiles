@@ -3,8 +3,8 @@ set -euo pipefail
 
 # Source the helpers without invoking the installer.
 cd "$(dirname "$0")/.."
-# shellcheck source=modules/hosts/lg-gram/_install.sh
-source modules/hosts/lg-gram/_install.sh
+# shellcheck source=modules/hosts/lg-gram/iso/_install.sh
+source modules/hosts/lg-gram/iso/_install.sh
 
 fixture='{"blockdevices":[
   {"path":"/dev/nvme0n1","size":500000000000,"type":"disk","tran":"nvme","rm":false,"ro":false,"mountpoints":[null],
