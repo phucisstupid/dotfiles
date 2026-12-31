@@ -15,21 +15,23 @@
         accentName = config.catppuccin.accent or "mauve";
         accent = "#{@thm_${accentName}}";
         statusBarEnabled = user.hasAspect den.aspects.status-bar;
-        dateTime = lib.optionalString (!statusBarEnabled) "  #[fg=#{@thm_fg}]%a %d %b  %H:%M";
+        # tmux renders the first line immediately, then waits before polling again.
+        battery = "#(${dash} ${./_tmux-battery.sh} status; sleep 30)";
+        clock = lib.optionalString (!statusBarEnabled) "  %a %d %b  %H:%M${battery}";
+        # Preserve the default pane title and window offsets in unthemed local sessions.
+        localTitle = lib.optionalString (
+          !catppuccinTmuxEnabled
+        ) ''#{?window_bigger,[#{window_offset_x}#,#{window_offset_y}] ,}"#{=21:pane_title}"'';
+        statusInfo = "#{?SSH_CONNECTION,#h,${localTitle}${clock}}";
         statusRight =
           if catppuccinTmuxEnabled then
-            ''
-              set -g status-right "#[fg=${accent}]#{?pane_in_mode,COPY  ,}#{?client_prefix,PREFIX  ,}#{?window_zoomed_flag,ZOOM  ,}#[fg=#{@thm_overlay_2}]#h${dateTime} "
-            ''
-          else if statusBarEnabled then
-            # Keep tmux's default window offsets and pane title without its clock.
-            ''
-              set -g status-right '#{?window_bigger,[#{window_offset_x}#,#{window_offset_y}] ,}"#{=21:pane_title}"'
-            ''
+            "#[fg=${accent}]#{?pane_in_mode,COPY  ,}#{?client_prefix,PREFIX  ,}#{?window_zoomed_flag,ZOOM  ,}#[fg=#{@thm_overlay_2}]${statusInfo} "
           else
-            "set -gu status-right";
-        # Piped fzf can appear as its parent shell while it has mouse reporting enabled.
+            statusInfo;
         isShell = "#{m/r:^(fish|zsh|bash|sh|dash)$,#{pane_current_command}}";
+        # Read task names directly so renaming an idle pane updates the bar immediately.
+        windowLabel = "#I:#{?#{n:@sesh-task},#{@sesh-task},#W}";
+        # Piped fzf can appear as its parent shell while it has mouse reporting enabled.
         isEditorOrPicker = "#{m/ri:^[.]?(nvim(diff)?|fzf)(-wrapped)?$,#{pane_current_command}}";
         handlesNavigation = "#{||:${isEditorOrPicker},#{&&:${isShell},#{mouse_any_flag}}}";
         bindPane = key: flag: direction: ''
@@ -45,10 +47,9 @@
         '';
         tmuxStyle = lib.optionalString catppuccinTmuxEnabled ''
           set -g status-left "#[fg=#{@thm_bg},bg=${accent},bold] #S #[default] "
-          set -g window-status-format "#[fg=#{@thm_overlay_2}] #I:#W "
-          set -g window-status-current-format "#[fg=${accent},bold] #I:#W "
+          set -g window-status-format "#[fg=#{@thm_overlay_2}] ${windowLabel} "
+          set -g window-status-current-format "#[fg=${accent},bold] ${windowLabel} "
 
-          set -gF pane-border-style "fg=#{@thm_overlay_0}"
           set -gF pane-active-border-style "fg=${accent}"
           set -gF message-style "bg=#{@thm_bg},fg=${accent}"
           set -gF message-command-style "#{message-style}"
@@ -56,6 +57,11 @@
           set -gF clock-mode-colour "${accent}"
         '';
         dash = lib.getExe pkgs.dash;
+        pickerTools = [
+          config.programs.tmux.package
+          pkgs.coreutils
+          pkgs.fzf
+        ];
         mkDashBin =
           name: script: extraPath:
           pkgs.writeTextFile {
@@ -68,27 +74,20 @@
               if [ "''${PATH+set}" = set ]; then
                 export TMUX_SCRIPT_ORIG_PATH="$PATH"
               fi
-              export PATH="${lib.makeBinPath extraPath}''${PATH:+:$PATH}"
+              export PATH="${lib.makeBinPath (pickerTools ++ extraPath)}''${PATH:+:$PATH}"
               export TMUX_SCRIPT_SELF="$0"
               exec ${dash} ${script} "$@"
             '';
           };
-        tmuxKeys = mkDashBin "tmux-keybindings" ./_tmux-keybindings.sh [
-          config.programs.tmux.package
-          pkgs.coreutils
-          pkgs.fzf
-          pkgs.gawk
-        ];
+        tmuxKeys = mkDashBin "tmux-keybindings" ./_tmux-keybindings.sh [ pkgs.gawk ];
+        keyMenu = "${lib.getExe tmuxKeys} ${accentName} #{q:client_name} #{pane_id}";
+        # Only schedule hints while the client is waiting for a prefix or move key.
+        keyHints = "#{?#{m/r:^(prefix|move)$,#{client_key_table}},#(${keyMenu} wait #{client_key_table} #{pane_width}x#{pane_height}),}";
         seshBin = mkDashBin "sesh" ./_sesh.sh (
-          [
-            config.programs.tmux.package
-            pkgs.coreutils
-            pkgs.fzf
-          ]
-          ++ lib.optional (user.hasAspect den.aspects.cli.zoxide) pkgs.zoxide
-          ++ [ (if user.hasAspect den.aspects.cli.fd then pkgs.fd else pkgs.findutils) ]
+          lib.optional (user.hasAspect den.aspects.cli.zoxide) pkgs.zoxide
           ++ lib.optional (user.hasAspect den.aspects.cli.eza) pkgs.eza
         );
+        sesh = lib.getExe seshBin;
       in
       {
         config = {
@@ -108,44 +107,49 @@
             escapeTime = 0;
             historyLimit = 50000;
             extraConfig = ''
+              # Restore tmux's defaults before extending arrays on each reload.
+              set -su terminal-features
               set -as terminal-features ",*:RGB:extkeys:usstyle:hyperlinks"
               set -s extended-keys on
               set -s extended-keys-format csi-u
               set -s set-clipboard on
 
               set -g allow-passthrough on
-              set -ga update-environment TERM
-              set -ga update-environment TERM_PROGRAM
+              set -gu update-environment
+              set -ga update-environment "TERM TERM_PROGRAM"
+
+              # Rank panes by visits, so background output cannot keep taking the top spot.
+              set-hook -g pane-focus-in[0] 'set -pF @sesh-visited "#{client_activity}"'
 
               set -g renumber-windows on
               set -g detach-on-destroy off
               set -g display-time 4000
 
               set -g status-position top
-              set -g status-interval 5
+              set -g status-interval 1
               set -g status-left-length 30
               set -g status-right-length 50
               set -g window-status-separator ""
-              set -gw automatic-rename-format "#{b:pane_current_path}"
+              set -gw automatic-rename-format '#{?${isShell},#{b:pane_current_path},#{pane_current_command}}'
               set -g set-titles on
-              set -g set-titles-string "#h:#W"
+              set -g set-titles-string "#{?SSH_CONNECTION,#h:,}#W"
 
               ${tmuxStyle}
-              ${statusRight}
+              set -g status-right '${statusRight}${keyHints}'
               ${neovimNavigation}
 
-              # Only schedule hints while the client is waiting for a prefix or move key.
-              set -ag status-right '#{?#{m/r:^(prefix|move)$,#{client_key_table}},#(${lib.getExe tmuxKeys} ${accentName} #{q:client_name} #{pane_id} wait #{client_key_table} #{pane_width}x#{pane_height}),}'
-
+              unbind -q '%'
+              unbind -q '"'
               bind -N "Split pane left and right" | split-window -h -c "#{pane_current_path}"
               bind -N "Split pane top and bottom" - split-window -v -c "#{pane_current_path}"
               bind -N "Create a window in the current directory" c new-window -c "#{pane_current_path}"
               bind -N "Reload tmux configuration" r source-file ${config.xdg.configHome}/tmux/tmux.conf \; display-message "tmux config reloaded"
-              bind -N "Search and run tmux keybindings" ? run-shell -C "display-popup -BE -w 80% -h 70% ${lib.getExe tmuxKeys} ${accentName} #{q:client_name} #{pane_id}"
-              bind -N "Choose a session or directory (sesh)" s display-popup -BE -w 80% -h 70% ${lib.getExe seshBin} pick --popup
+              bind -N "Search and run tmux keybindings" ? run-shell -C "display-popup -BE -w 80% -h 70% ${keyMenu}"
+              bind -N "Search panes and folders" s run-shell "${sesh} pick #{q:client_name} #{pane_id}"
+              bind -N "Name the current task" N command-prompt -l -p "Task name" -I "#{@sesh-task}" { set-option -p @sesh-task "%%" }
+              bind -N "Return to the pane before the last jump" BSpace run-shell "${sesh} back #{q:client_name}"
 
               bind -T copy-mode-vi v send-keys -X begin-selection
-              bind -T copy-mode-vi C-v send-keys -X rectangle-toggle
               bind -T copy-mode-vi y send-keys -X copy-selection-and-cancel
             '';
           };

@@ -16,7 +16,7 @@ EOF
 	# Leave three cells on either side of the longest row, plus the border.
 	popup_width=49
 	if [ "$width" -lt "$popup_width" ] || [ "$height" -lt 12 ]; then
-		hint='? all shortcuts   | - split'
+		hint='s Jump   ⌫ Back   N Name task   ? all shortcuts'
 		[ "$current" != move ] || hint=', move menu   . resize menu'
 		exec tmux display-message -c "$client" -d 0 "$(printf '%-*s' "$width" "$hint")"
 	fi
@@ -86,13 +86,13 @@ hints() {
 			row("z", "Zoom", "w", "Choose")
 			row("x", "Close", "&", "Close")
 			print ""
-			headings("Sessions", "Tools")
-			row("s", "Sesh", "[", "Copy mode")
-			row("$", "Rename", "]", "Paste")
-			row("d", "Detach", "=", "Buffers")
-			row("D", "Choose client", "g", "Move pane →")
-			row("(", "Prev client", ":", "Command")
-			row(")", "Next client", "r", "Reload config")
+			headings("Navigation", "Tools")
+			row("s", "Jump", "[", "Copy mode")
+			row("⌫", "Back", "]", "Paste")
+			row("N", "Name task", "=", "Buffers")
+			row("$", "Rename session", "g", "Move pane")
+			row("d", "Detach", ":", "Command")
+			row("?", "All shortcuts", "r", "Reload")
 		}' </dev/null
 }
 
@@ -103,13 +103,14 @@ hint_key() {
 		$0 == "DC" { $0 = "delete" }
 		$0 == "PPage" { $0 = "page-up" }
 		$0 == "BTab" { $0 = "shift-tab" }
+		$0 == "BSpace" { $0 = "backspace" }
 		{
 			sub(/^M-/, "alt-"); sub(/^C-/, "ctrl-"); sub(/^S-/, "shift-")
 			printf "%s%s", sep, $0
 			sep = ","
 		}')
 	title="$prefixes"
-	footer_left='?    All shortcuts'
+	footer_left=''
 	if [ "$table" = move ]; then
 		title="$title  g"
 		footer_left='Arrows  Move to edge'
@@ -217,6 +218,7 @@ EOF
 	delete) key=DC ;;
 	page-up) key=PPage ;;
 	shift-tab) key=BTab ;;
+	backspace) key=BSpace ;;
 	ctrl-*) key="C-${key#ctrl-}" ;;
 	alt-*) key="M-${key#alt-}" ;;
 	shift-*) key="S-${key#shift-}" ;;

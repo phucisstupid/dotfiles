@@ -57,46 +57,52 @@ read_macos() {
 	esac
 }
 
-if [ -n "$sysfs" ] && [ -d "$sysfs" ]; then
-	read_linux || exit 0
-elif command -v pmset >/dev/null; then
-	read_macos || exit 0
-else
+read_battery() {
+	if [ -n "$sysfs" ] && [ -d "$sysfs" ]; then
+		read_linux
+	else
+		read_macos
+	fi
+}
+
+if ! read_battery; then
+	# Give tmux a complete line so it never displays the pending command.
+	if [ "${1:-}" = status ]; then echo; fi
 	exit 0
 fi
 
-case "${1:-pct}" in
-pct)
-	printf '%s%%\n' "$pct"; exit 0
-	;;
-icon) ;;
-*)
-	echo 'Usage: tmux-battery [icon|pct]' >&2; exit 1
-	;;
-esac
-
 case "$status" in
-charging) echo '󰂄' ;;
-charged) echo '󰚥' ;;
-attached) echo '󱈑' ;;
+charging) icon='󰂄' ;;
+charged) icon='󰚥' ;;
+attached) icon='󱈑' ;;
 discharging)
 	if [ "$pct" -ge 95 ]; then
-		echo '󰁹'
+		icon='󰁹'
 	elif [ "$pct" -ge 80 ]; then
-		echo '󰂁'
+		icon='󰂁'
 	elif [ "$pct" -ge 65 ]; then
-		echo '󰁿'
+		icon='󰁿'
 	elif [ "$pct" -ge 50 ]; then
-		echo '󰁾'
+		icon='󰁾'
 	elif [ "$pct" -ge 35 ]; then
-		echo '󰁽'
+		icon='󰁽'
 	elif [ "$pct" -ge 20 ]; then
-		echo '󰁼'
+		icon='󰁼'
 	elif [ "$pct" -ge 10 ]; then
-		echo '󰁻'
+		icon='󰁻'
 	else
-		echo '󰁺'
+		icon='󰁺'
 	fi
 	;;
-*) echo '󰂑' ;;
+*) icon='󰂑' ;;
+esac
+
+case "${1:-pct}" in
+pct) printf '%s%%\n' "$pct" ;;
+icon) echo "$icon" ;;
+status) printf '  %s %s%%\n' "$icon" "$pct" ;;
+*)
+	echo 'Usage: tmux-battery [icon|pct|status]' >&2
+	exit 1
+	;;
 esac

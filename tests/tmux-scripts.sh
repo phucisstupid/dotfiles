@@ -12,11 +12,10 @@ keys_script="$repo/modules/aspects/terminal/_tmux-keybindings.sh"
 sesh_script="$repo/modules/aspects/terminal/_sesh.sh"
 
 stub_dir="$test_dir/stubs"
-nofd_stub_dir="$test_dir/nofd_stubs"
 state_dir="$test_dir/state"
 fake_home="$test_dir/home"
 sysfs_dir="$test_dir/sysfs"
-mkdir -p "$stub_dir" "$nofd_stub_dir" "$state_dir" \
+mkdir -p "$stub_dir" "$state_dir" \
 	"$fake_home/dotfiles" "$fake_home/work/my app" "$fake_home/.config/nvim" "$fake_home/-dashdir" "$sysfs_dir"
 
 cat >"$stub_dir/stub" <<'EOF'
@@ -25,7 +24,6 @@ set -eu
 
 state_dir="${TMUX_TEST_STATE:?}"
 cmd="${0##*/}"
-tab=$(printf '\t')
 
 case "$cmd" in
 sleep)
@@ -45,12 +43,24 @@ tmux)
 		case "$*" in
 		*'#{client_key_table}'*) cat "$state_dir/client" ;;
 		*'#{prefix}'*) echo C-b ;;
+		*'#{client_name}'*) echo /dev/tty1 ;;
+		*'#{client_width}'*) echo '55 12' ;;
+		'-p #{@thm_surface_0}') echo '#313244' ;;
+		*'#{pane_id}'*) echo %5 ;;
 		*) echo '#1e1e2e #cdd6f4 #cba6f7 #313244 #bac2de #f9e2af #a6e3a1 #89b4fa' ;;
 		esac
 		;;
+	list-panes)
+		if [ "$1" = -s ]; then
+			cat "$state_dir/selected-pane"
+		else
+			cat "$state_dir/panes.out"
+		fi
+		;;
+	show-options) cat "$state_dir/back.out" ;;
 	list-keys)
 		if [ "$1" = -T ]; then
-			printf '%s\n' '|' ',' 'h' 'H' 'C-l' 'M-1' 'S-Left' 'PPage' 'DC' 'BTab'
+			printf '%s\n' '|' ',' 'h' 'H' 'C-l' 'M-1' 'S-Left' 'PPage' 'DC' 'BTab' 'BSpace' 'N'
 			exit 0
 		fi
 		printf 'prefix\t|\t\tsplit-window -h\n'
@@ -63,60 +73,8 @@ tmux)
 		printf 'copy-mode-vi\tMouseDragEnd1Pane\t\tsend-keys -X copy-pipe-and-cancel\n'
 		printf 'custom\tx\t\tdisplay-message hello\n'
 		;;
-	capture-pane)
-		target=""
-		while [ "$#" -gt 0 ]; do
-			if [ "$1" = -t ]; then
-				target=${2:-}
-				shift 2
-			else
-				shift
-			fi
-		done
-		# Real tmux rejects capture-pane -t "=session" without a trailing ":".
-		case "$target" in
-		=*:) ;;
-		=*)
-			printf "can't find pane: %s\n" "$target" >&2
-			exit 1
-			;;
-		esac
-		if [ -f "$state_dir/capture.out" ]; then
-			cat "$state_dir/capture.out"
-		fi
-		;;
-	list-sessions)
-		if [ "${1:-}" = -F ]; then
-			case "${2:-}" in
-			*"$tab"*)
-				printf 'tab is sanitized by real tmux list-sessions -F\n' >&2
-				exit 99
-				;;
-			esac
-		fi
-		if [ -f "$state_dir/sessions.out" ]; then
-			if [ "${1:-}" = -F ] && [ "${2:-}" = '#{session_name}' ]; then
-				awk -F ':' '{ sub(/^[^:]*:/, ""); print }' "$state_dir/sessions.out"
-			elif [ "${1:-}" = -F ] && [ "${2:-}" = '#{?session_last_attached,#{session_last_attached},0}:#{session_name}' ]; then
-				cat "$state_dir/sessions.out"
-			else
-				printf 'unexpected list-sessions args: %s\n' "$*" >&2
-				exit 2
-			fi
-		fi
-		;;
-	has-session)
-		target=""
-		while [ "$#" -gt 0 ]; do
-			if [ "$1" = -t ]; then
-				target=${2#=}
-				shift 2
-			else
-				shift
-			fi
-		done
-		[ -f "$state_dir/sessions.out" ] && awk -F ':' -v t="$target" '{ s = $0; sub(/^[^:]*:/, "", s); if (s == t) found = 1 } END { exit !found }' "$state_dir/sessions.out"
-		;;
+	capture-pane) cat "$state_dir/capture.out" ;;
+	has-session) grep -Fxq "${2#=}" "$state_dir/sessions.out" ;;
 	new-session | attach-session)
 		printf '%s|SELF=%s|ORIG=%s|PATH=%s\n' \
 			"$sub" \
@@ -124,18 +82,31 @@ tmux)
 			"${TMUX_SCRIPT_ORIG_PATH-<unset>}" \
 			"${PATH-<unset>}" >>"$state_dir/tmux_env.log"
 		;;
-	switch-client | kill-session) ;;
+	switch-client)
+		# Simulate a return pane that has closed.
+		if [ "${4:-}" = %99 ]; then exit 1; fi
+		;;
 	esac
 	;;
 fzf)
 	printf 'SHELL=%s\n' "${SHELL-<unset>}" >"$state_dir/fzf_shell.out"
 	printf '%s\n' "$@" >"$state_dir/fzf_args.out"
-	# Expand one reload command in fzf's child shell without running the helper.
-	reload=$(sed -n 's/^--bind=ctrl-t:.*+reload(\(.*\))$/\1/p' "$state_dir/fzf_args.out")
-	if [ -n "$reload" ]; then
-		"$SHELL" -c "set -- $reload; printf '%s\n' \"\$@\"" >"$state_dir/reload.args"
+	if grep -qFx -- '--accept-nth=1' "$state_dir/fzf_args.out"; then
+		cat >"$state_dir/confirm.in"
+		[ -s "$state_dir/confirm.out" ] || exit 130
+		cat "$state_dir/confirm.out"
+		exit 0
 	fi
 	cat >"$state_dir/fzf.in"
+	if grep -qFx -- '--print-query' "$state_dir/fzf_args.out"; then
+		printf '%s\n' "${TEST_QUERY:-}"
+		if [ -f "$state_dir/action" ]; then
+			# Send one shortcut, then cancel when the picker reopens.
+			[ -s "$state_dir/action" ] || exit 130
+			cat "$state_dir/action"
+			: >"$state_dir/action"
+		fi
+	fi
 	if [ -f "$state_dir/fzf.out" ]; then
 		cat "$state_dir/fzf.out"
 	else
@@ -156,18 +127,6 @@ zoxide)
 		;;
 	esac
 	;;
-fd)
-	[ -f "$state_dir/fd.out" ] && cat "$state_dir/fd.out"
-	if [ -f "$state_dir/fd.rc" ]; then
-		exit "$(cat "$state_dir/fd.rc")"
-	fi
-	;;
-find)
-	[ -f "$state_dir/find.out" ] && cat "$state_dir/find.out"
-	if [ -f "$state_dir/find.rc" ]; then
-		exit "$(cat "$state_dir/find.rc")"
-	fi
-	;;
 eza)
 	printf 'eza:%s\n' "$*"
 	;;
@@ -175,18 +134,11 @@ esac
 EOF
 chmod +x "$stub_dir/stub"
 
-for command in pmset tmux fzf zoxide fd find eza sleep; do
+for command in pmset tmux fzf zoxide eza sleep; do
 	ln -s stub "$stub_dir/$command"
 done
-for command in awk cat cut ls sed sort; do
+for command in awk cat grep ls sort tail; do
 	ln -s "$(command -v "$command")" "$stub_dir/$command"
-done
-
-for entry in "$stub_dir"/*; do
-	name=${entry##*/}
-	if [ "$name" != fd ]; then
-		ln -s "$entry" "$nofd_stub_dir/$name"
-	fi
 done
 
 # 1. _tmux-battery.sh (Linux sysfs including CMB0/device-scope/leading-zero/no-newline + unconditional macOS pmset).
@@ -201,6 +153,7 @@ printf 'Device\n' >"$sysfs_dir/hidpp_battery_0/scope"
 printf '10\n' >"$sysfs_dir/hidpp_battery_0/capacity"
 printf 'Discharging\n' >"$sysfs_dir/hidpp_battery_0/status"
 [ "$(TMUX_BATTERY_SYSFS="$sysfs_dir" "$shell_bin" "$battery_script" pct)" = "85%" ]
+[ "$(TMUX_BATTERY_SYSFS="$sysfs_dir" "$shell_bin" "$battery_script" status)" = "  󰂁 85%" ]
 [ "$(TMUX_BATTERY_SYSFS="$sysfs_dir" "$shell_bin" "$battery_script" icon)" = "󰂁" ]
 
 printf 'Charging\n' >"$sysfs_dir/BAT0/status"
@@ -228,11 +181,14 @@ printf 'Discharging' >"$cmb_sysfs/CMB0/status"
 empty_sysfs="$test_dir/empty_sysfs"
 mkdir -p "$empty_sysfs"
 [ -z "$(TMUX_BATTERY_SYSFS="$empty_sysfs" "$shell_bin" "$battery_script" pct)" ]
+TMUX_BATTERY_SYSFS="$empty_sysfs" "$shell_bin" "$battery_script" status >"$state_dir/no-battery"
+printf '\n' | cmp - "$state_dir/no-battery"
 
 # Test pmset unconditionally on both Linux and macOS via TMUX_BATTERY_SYSFS="".
 tab=$(printf '\t')
 printf "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)%s64%%; charging; 0:42 remaining\n" "$tab" >"$state_dir/pmset.out"
 [ "$(TMUX_BATTERY_SYSFS="" PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$battery_script" pct)" = "64%" ]
+[ "$(TMUX_BATTERY_SYSFS="" PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$battery_script" status)" = "  󰂄 64%" ]
 [ "$(TMUX_BATTERY_SYSFS="" PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$battery_script" icon)" = "󰂄" ]
 
 printf "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)%s100%%; charged; 0:00 remaining\n" "$tab" >"$state_dir/pmset.out"
@@ -247,60 +203,44 @@ printf "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)%s80%%; not charg
 printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)%s55%%; discharging; 4:10 remaining\n" "$tab" >"$state_dir/pmset.out"
 [ "$(TMUX_BATTERY_SYSFS="" PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$battery_script" icon)" = "󰁾" ]
 
-# 2. _sesh.sh (list, dedup, session naming, preview, kill, connect, pick, zero-arg, env hygiene).
+# 2. _sesh.sh: panes and unopened directories share a single picker.
+run_sesh() {
+	HOME="$fake_home" PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$sesh_script" "$@"
+}
+
 tilde='~'
-rm -f "$state_dir/tmux.log" "$state_dir/zoxide_add.log" "$state_dir/tmux_env.log"
-cat >"$state_dir/sessions.out" <<'EOF'
-0:detached
-100:older
-150:my session
-200:~/dotfiles
-50:~/ghost
-EOF
-printf '%s\n%s\n%s\n%s\n' \
-	"$fake_home/dotfiles" \
-	"$fake_home/work/my app" \
-	"$fake_home/.config/nvim" \
-	"$fake_home/does-not-exist" >"$state_dir/zoxide.out"
+printf '%s\n' "$tilde/dotfiles" "$tilde/ghost" >"$state_dir/sessions.out"
+printf '%s\n' "$fake_home/dotfiles" "$fake_home/work/my app" "$fake_home/.config/nvim" \
+	"$fake_home/.config/nvim/" "$fake_home/does-not-exist" >"$state_dir/zoxide.out"
 
-list_out=$(HOME="$fake_home" PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$sesh_script" list all)
-targets=$(printf '%s\n' "$list_out" | awk -F '\t' '{ print $1 ":" $3 }')
-[ "$targets" = "tmux:~/dotfiles
-tmux:my session
-tmux:older
-tmux:~/ghost
-tmux:detached
-dir:$fake_home/work/my app
-dir:$fake_home/.config/nvim" ]
-[ "$(grep -c '^tmux list-sessions ' "$state_dir/tmux.log")" -eq 1 ]
+# Keep distinct panes in one directory. Skip linked duplicates, open paths
+# (even in numbered sessions), and folders that would reuse a session name.
+{
+	printf "07\t%%4\t\$4\t~/dotfiles:1.0\tfish\t%s\thome\n" "$fake_home"
+	printf "09\t%%9\t\$1\t1:2.1\tnvim\t%s\tnvim\n" "$fake_home/work/my app"
+	printf "010\t%%8\t\$1\t1:2.0\tfish\t%s\tbuild\n" "$fake_home/work/my app"
+	printf "010\t%%8\t\$3\tlinked:1.0\tfish\t%s\tbuild\n" "$fake_home/work/my app"
+} >"$state_dir/panes.out"
+TMUX_PANE='' run_sesh list >"$state_dir/entries"
+[ "$(cut -f1,3 "$state_dir/entries")" = "task${tab}%8
+task${tab}%9
+task${tab}%4
+dir${tab}$fake_home/.config/nvim" ]
+grep -q 'build.*my app.*1:2.0.*fish' "$state_dir/entries"
+grep -q 'nvim.*my app.*1:2.1' "$state_dir/entries"
+grep -q 'home .*~/dotfiles:1.0' "$state_dir/entries"
+[ "$(grep -Ec '●|home .*home .*~/dotfiles' "$state_dir/entries")" -eq 0 ]
+[ "$(grep -c '^tmux list-panes -a' "$state_dir/tmux.log")" -eq 1 ]
+grep -qF '#{E:automatic-rename-format}' "$state_dir/tmux.log"
+TMUX_PANE=%9 run_sesh list >"$state_dir/current"
+[ "$(grep '●' "$state_dir/current" | cut -f3)" = %9 ]
 
-# list find retains partial results even when fd or find exits non-zero (e.g. ~/.Trash permission error).
-printf '%s/\n%s\n' "$fake_home/dotfiles" "$fake_home/work/my app" >"$state_dir/fd.out"
-printf '1\n' >"$state_dir/fd.rc"
-fd_list=$(HOME="$fake_home" PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$sesh_script" list find)
-[ "$(printf '%s\n' "$fd_list" | awk 'END { print NR }')" = 2 ]
-
-printf '%s\n' "$fake_home/dotfiles" >"$state_dir/find.out"
-printf '1\n' >"$state_dir/find.rc"
-find_list=$(HOME="$fake_home" PATH="$nofd_stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$sesh_script" list find)
-[ "$(printf '%s\n' "$find_list" | awk -F '\t' '{ print $1 ":" $3 }')" = "dir:$fake_home/dotfiles" ]
-
-# preview tmux must pass -t =<session>: and preview dir must pass -- for leading-dash dirs.
-printf 'session preview\n' >"$state_dir/capture.out"
-prev_tmux=$(PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$sesh_script" preview tmux older)
-[ "$prev_tmux" = "session preview" ]
-grep -qFx 'tmux capture-pane -ep -t =older:' "$state_dir/tmux.log"
-
-prev_dir=$(PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$sesh_script" preview dir "$fake_home/-dashdir")
-[ "$prev_dir" = "eza:--all --git --icons --color=always -- $fake_home/-dashdir" ]
-
-PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$sesh_script" kill dir "$fake_home/work/my app"
-if grep -q 'kill-session' "$state_dir/tmux.log"; then
-	printf 'kill dir must not call tmux kill-session.\n' >&2
-	exit 1
-fi
-PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" "$shell_bin" "$sesh_script" kill tmux older
-grep -qFx 'tmux kill-session -t =older' "$state_dir/tmux.log"
+# Include scrollback even if the preview is only one line tall. Leading dashes in directory names stay data.
+printf 'first\nlast\n\n\n' >"$state_dir/capture.out"
+[ "$(FZF_PREVIEW_LINES=1 run_sesh preview task %8)" = "first
+last" ]
+grep -qFx 'tmux capture-pane -ep -S -200 -t %8' "$state_dir/tmux.log"
+[ "$(run_sesh preview dir "$fake_home/-dashdir")" = "eza:--all --git --icons --color=always -- $fake_home/-dashdir" ]
 
 # 1-arg connect: existing ~/ghost session matched before tilde expansion.
 rm -f "$state_dir/tmux.log"
@@ -332,7 +272,7 @@ grep -qFx 'tmux switch-client -t =~/dotfiles' "$state_dir/tmux.log"
 # Connecting to ~/.config/nvim inside tmux sanitizes '.' -> '_' and switches client.
 rm -f "$state_dir/tmux.log" "$state_dir/zoxide_add.log"
 TMUX=/tmp/tmux-1000/default,1,0 HOME="$fake_home" PATH="$stub_dir" TMUX_TEST_STATE="$state_dir" \
-	"$shell_bin" "$sesh_script" connect dir "$fake_home/.config/nvim"
+	"$shell_bin" "$sesh_script" connect "$fake_home/.config/nvim"
 grep -qFx "tmux new-session -ds _config/nvim -c $fake_home/.config/nvim" "$state_dir/tmux.log"
 grep -qFx 'tmux switch-client -t =_config/nvim' "$state_dir/tmux.log"
 [ "$(cat "$state_dir/zoxide_add.log")" = "$fake_home/.config/nvim" ]
@@ -347,12 +287,95 @@ env -u TMUX SHELL=/usr/bin/fish HOME="$fake_home" PATH="$stub_dir" \
 	"$shell_bin" "$sesh_script"
 [ "$(cat "$state_dir/fzf_shell.out")" = 'SHELL=/bin/sh' ]
 grep -qFx "tmux new-session -ds work/my app -c $fake_home/work/my app" "$state_dir/tmux.log"
-[ "$(cat "$state_dir/reload.args")" = '/nix/store/fake/bin/sesh
-list
-tmux' ]
 grep -qFx 'tmux attach-session -t =work/my app' "$state_dir/tmux.log"
 grep -qFx 'new-session|SELF=<unset>|ORIG=<unset>|PATH=/user/orig/bin' "$state_dir/tmux_env.log"
 grep -qFx 'attach-session|SELF=<unset>|ORIG=<unset>|PATH=/user/orig/bin' "$state_dir/tmux_env.log"
+
+# Outside tmux, selecting a pane attaches straight to it.
+head -n 1 "$state_dir/entries" >"$state_dir/fzf.out"
+TMUX='' run_sesh
+grep -qFx 'tmux attach-session -t %8' "$state_dir/tmux.log"
+cmp "$state_dir/entries" "$state_dir/fzf.in"
+
+# The shell command and prefix binding share a compact popup, clamped to the client.
+: >"$state_dir/tmux.log"
+rm -f "$state_dir/fzf.out"
+TMUX=/tmp/test,1,0 TMUX_PANE=%7 run_sesh
+grep -qFx -- '--tmux=center,55,12' "$state_dir/fzf_args.out"
+TMUX=/tmp/test,1,0 run_sesh pick /dev/tty1 %7
+grep -qFx -- '--tmux=center,55,12' "$state_dir/fzf_args.out"
+cmp "$state_dir/entries" "$state_dir/fzf.in"
+grep -qF 'ctrl-o:transform' "$state_dir/fzf_args.out"
+grep -qF 'ctrl-x:transform' "$state_dir/fzf_args.out"
+[ "$(grep -Ec '^--preview=|f2:|toggle-header' "$state_dir/fzf_args.out")" -eq 0 ]
+
+# Expanding preserves the query and match. Only the expanded view runs previews.
+head -n 1 "$state_dir/entries" >"$state_dir/fzf.out"
+echo 'ctrl-o 2' >"$state_dir/action"
+TEST_QUERY='my app' TMUX='' run_sesh
+grep -qFx -- '--query=my app' "$state_dir/fzf_args.out"
+grep -qFx -- '--bind=load:pos(2)' "$state_dir/fzf_args.out"
+grep -qFx -- '--no-select-1' "$state_dir/fzf_args.out"
+grep -qFx -- '--preview-window=right,60%,wrap,follow,border-left,noinfo,<56(53%)' "$state_dir/fzf_args.out"
+grep -qF 'Shift-↑↓ Scroll' "$state_dir/fzf_args.out"
+
+# Confirm only against the session shown in the selected row, even for linked panes.
+confirm() {
+	echo 'ctrl-x 1' >"$state_dir/action"
+	printf '%s' "$1" >"$state_dir/confirm.out"
+	TMUX='' run_sesh
+}
+printf '1:2\t1:2.0\tbuild\n' >"$state_dir/selected-pane"
+confirm '' # Esc aborts fzf without selecting a row.
+[ "$(cut -f1 "$state_dir/confirm.in")" = "pane
+session" ]
+grep -q 'Kill pane.*1:2.0.*build' "$state_dir/confirm.in"
+grep -q 'Kill session.*1.*all windows' "$state_dir/confirm.in"
+grep -qF "tmux list-panes -s -t \$1 -f #{==:#{pane_id},%8}" "$state_dir/tmux.log"
+[ "$(grep -c '^tmux kill-' "$state_dir/tmux.log")" -eq 0 ]
+confirm pane
+grep -qFx 'tmux kill-pane -t %8' "$state_dir/tmux.log"
+printf '1:1\t1:2.0\tbuild\n' >"$state_dir/selected-pane"
+confirm session
+[ "$(cut -f1 "$state_dir/confirm.in")" = session ]
+grep -qFx "tmux kill-session -t \$1" "$state_dir/tmux.log"
+
+# A vanished pane or directory never reaches confirmation, even with a stale key event.
+rm -f "$state_dir/confirm.in"
+: >"$state_dir/selected-pane"
+confirm pane
+tail -n 1 "$state_dir/entries" >"$state_dir/fzf.out"
+confirm session
+[ ! -e "$state_dir/confirm.in" ]
+[ "$(grep -c '^tmux kill-' "$state_dir/tmux.log")" -eq 2 ]
+rm -f "$state_dir/action"
+
+# Cancelling or selecting the current pane leaves Back alone.
+head -n 1 "$state_dir/entries" >"$state_dir/fzf.out"
+TMUX=/tmp/test,1,0 run_sesh pick /dev/tty1 %8
+[ "$(grep -Ec 'switch-client|set-option' "$state_dir/tmux.log")" -eq 0 ]
+[ "$(grep '●' "$state_dir/fzf.in" | cut -f3)" = %8 ]
+
+# Both pane and folder selections save the origin after switching.
+head -n 1 "$state_dir/entries" >"$state_dir/fzf.out"
+TMUX=/tmp/test,1,0 run_sesh pick /dev/tty1 %7
+grep -qFx 'tmux switch-client -c /dev/tty1 -t %8 ; set-option -g @sesh-back-/dev/tty1 %7' "$state_dir/tmux.log"
+tail -n 1 "$state_dir/entries" >"$state_dir/fzf.out"
+TMUX=/tmp/test,1,0 run_sesh pick /dev/tty1 %8
+grep -qFx 'tmux display-message -p -t =_config/nvim: #{pane_id}' "$state_dir/tmux.log"
+grep -qFx 'tmux switch-client -c /dev/tty1 -t %5 ; set-option -g @sesh-back-/dev/tty1 %8' "$state_dir/tmux.log"
+
+# Back consumes the return point even when the original pane has closed.
+echo %8 >"$state_dir/back.out"
+run_sesh back /dev/tty1
+grep -qFx 'tmux show-options -gqv @sesh-back-/dev/tty1' "$state_dir/tmux.log"
+grep -qFx 'tmux switch-client -c /dev/tty1 -t %8' "$state_dir/tmux.log"
+grep -qFx 'tmux set-option -gu @sesh-back-/dev/tty1' "$state_dir/tmux.log"
+: >"$state_dir/tmux.log"
+echo %99 >"$state_dir/back.out"
+run_sesh back /dev/tty1 >/dev/null
+grep -qFx 'tmux display-message -c /dev/tty1 Previous pane closed' "$state_dir/tmux.log"
+grep -qFx 'tmux set-option -gu @sesh-back-/dev/tty1' "$state_dir/tmux.log"
 
 # 3. The key menu keeps the command for preview and replays the key on the invoking client.
 key_menu() {
@@ -431,7 +454,7 @@ for size in '48x23 48 24' '80x10 80 11'; do
 done
 
 # Hints accept a single key and preserve tmux case and modifier names.
-for pair in 'H H' 'ctrl-l C-l' 'alt-1 M-1' 'shift-Left S-Left' 'page-up PPage'; do
+for pair in 'H H' 'N N' 'backspace BSpace' 'ctrl-l C-l' 'alt-1 M-1' 'shift-Left S-Left' 'page-up PPage'; do
 	printf '%s\n  |  Split right\n' "${pair% *}" >"$state_dir/fzf.out"
 	key_menu prefix
 	grep -qF "/dev/tty1 prefix ${pair#* }" "$state_dir/tmux.log"
@@ -441,15 +464,19 @@ done
 awk '
 	NR == 1 && /Panes.*Windows/ { pairs++ }
 	NR == 8 && /^$/ { gap++ }
-	NR == 9 && /Sessions.*Tools/ { pairs++ }
-	END { exit !(pairs == 2 && gap && NR == 15) }
+	NR == 9 && /Navigation.*Tools/ { pairs++ }
+	NR == 10 && /s.*Jump.*Copy mode/ { nav++ }
+	NR == 11 && /⌫.*Back.*Paste/ { nav++ }
+	NR == 12 && /N.*Name task.*Buffers/ { nav++ }
+	NR == 15 && /All shortcuts.*Reload/ { nav++ }
+	END { exit !(pairs == 2 && gap && nav == 4 && NR == 15) }
 ' "$state_dir/fzf.in"
-grep -qFx -- '--footer=?    All shortcuts     Esc  Cancel' "$state_dir/fzf_args.out"
-grep -qFx -- '--expect=|,h,H,ctrl-l,alt-1,shift-Left,page-up,delete,shift-tab' "$state_dir/fzf_args.out"
+grep -qE -- '^--footer= +Esc  Cancel$' "$state_dir/fzf_args.out"
+grep -qFx -- '--expect=|,h,H,ctrl-l,alt-1,shift-Left,page-up,delete,shift-tab,backspace,N' "$state_dir/fzf_args.out"
 printf '\n  |  Split right\n' >"$state_dir/fzf.out"
 key_menu prefix scroll
 grep -qFx -- '--border-label= C-b   Ctrl+j/k Scroll ' "$state_dir/fzf_args.out"
-grep -qFx -- '--footer=?    All shortcuts     Esc  Cancel' "$state_dir/fzf_args.out"
+grep -qE -- '^--footer= +Esc  Cancel$' "$state_dir/fzf_args.out"
 grep -qF 'ctrl-j:offset-down,ctrl-k:offset-up,scroll-down:offset-down,scroll-up:offset-up' "$state_dir/fzf_args.out"
 [ "$(grep -c 'send-keys' "$state_dir/tmux.log")" -eq 0 ]
 rm -f "$state_dir/fzf.out"
