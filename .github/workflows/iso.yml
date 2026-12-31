@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test installer disk selection
+      - name: Test installer keyboard and disk selection
         run: bash tests/lg-gram-installer.sh
 
       - name: Make room for the installer build
@@ -84,7 +84,7 @@ jobs:
           cat > notes.md <<EOF
           **[Download lg-gram.iso]($base/lg-gram.iso)** · [SHA-256 checksum]($base/SHA256SUMS)
 
-          Verify the image, flash it to a spare USB drive and boot in **UEFI mode**. The guided installer opens automatically with the Colemak-DH keyboard layout. Press Enter without selecting a disk for a recovery shell.
+          Verify the image, flash it to a spare USB drive and boot in **UEFI mode**. The installer opens automatically. Press Enter for **US QWERTY**, or select Colemak-DH or Dvorak. The choice also applies to disk unlock, login and Hyprland. Enter 0 at the keyboard menu for a recovery shell.
 
           **Back up the laptop first. Confirming the erase deletes every partition on the selected drive.** Stay online after the erase so NixOS can download and install the full Hyprland desktop.
 

@@ -29,27 +29,31 @@ let
       nix.settings = {
         inherit (target.nix.settings) experimental-features extra-substituters extra-trusted-public-keys;
       };
-      services = {
-        openssh.enable = false;
-        xserver.xkb = {
-          inherit (target.services.xserver.xkb) layout variant;
-        };
-        getty.helpLine = lib.mkForce ''
-          The UEFI installer opens on tty1 (Ctrl+Alt+F1). Run nmtui to connect to Wi-Fi.
-        '';
-      };
-      console.useXkbConfig = true;
+      services.openssh.enable = false;
+      services.getty.helpLine = lib.mkForce ''
+        The UEFI installer opens on tty1 (Ctrl+Alt+F1). Run nmtui to connect to Wi-Fi.
+      '';
 
-      environment.etc.dotfiles.source = self.outPath;
-      environment.systemPackages = [
-        pkgs.nixos-facter
-        installer
-      ];
+      environment = {
+        # Generate the same console maps as NixOS without shipping the compiler on the ISO.
+        etc."lg-gram-keymaps".source = pkgs.runCommand "lg-gram-keymaps" { } ''
+          mkdir -p "$out"
+          for variant in "" colemak_dh dvorak; do
+            ${lib.getExe pkgs.buildPackages.ckbcomp} -model ${target.services.xserver.xkb.model} \
+              -layout us -variant "$variant" > "$out/''${variant:-qwerty}.map"
+          done
+        '';
+        etc.dotfiles.source = self.outPath;
+        systemPackages = [
+          pkgs.nixos-facter
+          installer
+        ];
+      };
 
       # The minimal profile logs in as nixos. Keep other consoles free for recovery.
       programs.bash.loginShellInit = ''
         if [ "$USER" = nixos ] && [ "$(tty)" = /dev/tty1 ] && [ -d /sys/firmware/efi ]; then
-          printf '\033[2J\033[HLG Gram NixOS installer  |  Colemak-DH keyboard\n\n'
+          printf '\033[2J\033[HLG Gram NixOS installer\n\n'
           if ${lib.getExe' installer installer.name}; then
             read -rp 'Press Enter to power off, then remove the USB. ' && sudo systemctl poweroff
           else

@@ -6,6 +6,27 @@ die() {
 	exit 1
 }
 
+choose_keyboard() {
+	local choice
+	echo "Choose a keyboard for installation, disk unlock and the desktop."
+	echo "  1) US QWERTY (default)    2) Colemak-DH    3) Dvorak"
+	while true; do
+		read -rp "Keyboard number (Enter for US QWERTY, 0 for recovery) > " choice || die "Cancelled."
+		case "$choice" in
+		'' | 1) keyboard_variant='' ;;
+		2) keyboard_variant=colemak_dh ;;
+		3) keyboard_variant=dvorak ;;
+		0) die "Cancelled." ;;
+		*)
+			echo "Enter 1, 2, 3 or 0."
+			continue
+			;;
+		esac
+		loadkeys "/etc/lg-gram-keymaps/${keyboard_variant:-qwerty}.map" || die "Could not set the keyboard."
+		return
+	done
+}
+
 # Include children so a mounted partition, swap, or active device mapper
 # disqualifies the entire disk. Disko identifies the new partitions by label.
 eligible_disks() {
@@ -68,6 +89,7 @@ write_flake() {
         {
           disko.devices.disk.main.device = "$device";
           hardware.facter.reportPath = ./facter.json;
+          services.xserver.xkb.variant = "$keyboard_variant";
         }
       ];
     };
@@ -138,6 +160,7 @@ main() {
 	exec 9>/run/install-lg-gram.lock
 	flock -n 9 || die "Another installer is running."
 
+	choose_keyboard
 	selected=$(choose_disk)
 	disk=$(jq -r .path <<<"$selected")
 	device=$(disk_id "$disk")

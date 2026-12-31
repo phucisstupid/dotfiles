@@ -20,7 +20,9 @@ After verification, use [Etcher](https://etcher.balena.io/) to write the image t
 
 ### Boot the USB
 
-Boot the USB in UEFI mode to start the installer on the first console. The keyboard uses Colemak-DH. Leave the disk number blank and press Enter for a recovery shell. Legacy BIOS boots go directly to the shell. The live user is `nixos` with passwordless sudo. SSH is disabled.
+Boot the USB in UEFI mode to start the installer on the first console. Press Enter for **US QWERTY**, type `2` for Colemak-DH or `3` for Dvorak. The selected keyboard applies immediately, including for Wi-Fi and password prompts. The installer saves it for disk unlock, login and Hyprland in both the installation and local update flakes.
+
+For a recovery shell, enter `0` at the keyboard menu or leave the disk number blank and press Enter. Legacy BIOS boots go directly to the shell. The live user is `nixos` with passwordless sudo. SSH is disabled.
 
 The [Build lg-gram ISO workflow](../.github/workflows/iso.yml) runs on pushes to `iso/lg-gram` or manually from GitHub Actions. Successful builds from `iso/lg-gram` or `main` under 2 GB publish a single ISO and checksum as a GitHub release.
 
