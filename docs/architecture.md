@@ -48,14 +48,14 @@ for `wow` and the theme flavor for `phuclee`.
 ## Status bar and clocks
 
 Each profile selects `status-bar` separately from the desktop preset. The aspect
-enables [SketchyBar](../modules/aspects/desktop/status-bars/sketchybar.nix) on
-macOS and [Ashell](../modules/aspects/desktop/status-bars/ashell.nix) on Linux.
+enables [SketchyBar](../modules/desktop/status-bars/sketchybar.nix) on
+macOS and [Ashell](../modules/desktop/status-bars/ashell.nix) on Linux.
 
-[tmux](../modules/aspects/terminal/multiplexers.nix) shows the remote hostname
-over SSH. In local sessions, profiles without `status-bar` show the date and
-time, followed by the battery icon and percentage when available. Apply the
-configuration and reload tmux after changing this setting.
-[LazyVim](../modules/aspects/editors/lazyvim.nix) always hides the lualine
+[tmux](../modules/terminal/multiplexers/multiplexers.nix) shows the
+remote hostname over SSH. In local sessions, profiles without `status-bar` show
+the date and time, followed by the battery icon and percentage when available.
+Apply the configuration and reload tmux after changing this setting.
+[LazyVim](../modules/editors/lazyvim.nix) always hides the lualine
 clock.
 
 ## Adding a host
@@ -71,7 +71,7 @@ clock.
    - **macOS** — Rename the host aspect in `homebrew.nix` and `system-defaults.nix`.
    - **Linux** — Rename or remove the `lg-gram-disko` aspect and its export. For
      hosts using
-     [greetd](../modules/aspects/desktop/display-managers/greetd.nix), set
+     [greetd](../modules/desktop/display-managers/greetd.nix), set
      `den.hosts.<system>.<hostname>.greetdCommand` to override `start-hyprland`
      or use `null` for the session chooser.
 

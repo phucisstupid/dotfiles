@@ -1,6 +1,6 @@
 # Opt-in root-only impermanence (`preservation`)
 
-`modules/aspects/system/preservation.nix` provides opt-in root-only impermanence
+`modules/system/preservation.nix` provides opt-in root-only impermanence
 on NixOS using
 [`nix-community/preservation`](https://github.com/nix-community/preservation)
 together with an optional Btrfs root rollback initrd service. Neither aspect is

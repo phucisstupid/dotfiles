@@ -12,11 +12,16 @@ host (`lg-gram`). The root `dotfiles` script is the local entry point.
 - Select each account's login shell, default editor, and desktop aspects in
   `modules/users/`. Use `shell.default.<name>` for the login shell and
   `editor.default.<name>` for the default editor. Both accounts use the shared
-  multiplexer and CLI selection in `modules/presets/tui.nix`. Keep reusable Den
-  aspects under `modules/aspects/`. Look under `desktop/` for window managers,
-  appearance, bars, and screen locks, and under `terminal/` for shells,
-  multiplexers, and terminal emulators. `cli/programs.nix` holds CLI aspects
-  that only enable a program.
+  multiplexer and CLI selection in `modules/presets/tui.nix`.
+- Group reusable Den aspects by feature directly under `modules/`. Use
+  `apps/`, `browsers/`, `cli/`, `desktop/`, `editors/`, `system/`, and `terminal/`.
+  Keep window managers, appearance, bars, and screen locks in `desktop/`.
+  Keep shells, multiplexers, and terminal emulators in `terminal/`.
+  `modules/cli/programs.nix` holds CLI aspects that only enable a program.
+- When a module has its own helpers, scripts, or data files, keep them together
+  in a directory named after the module. For example, `themes/` contains
+  `themes.nix` and `_palette.nix`. Keep shared helpers in the nearest common
+  parent directory of the modules that use them.
 - Keep flake wiring, shared defaults, and formatter setup in `modules/core/`.
   The flake imports Nix modules under `modules/` recursively. Prefix a helper or
   data file with `_` and import it from its owning module to keep it out of
@@ -65,7 +70,7 @@ platform. Write POSIX `sh` in `dotfiles` and let `nix fmt` handle layout.
 
 In Home Manager modules, use `user.hasAspect` to check whether a user's profile
 includes an aspect, directly or through a preset. For example,
-[tmux](modules/aspects/terminal/multiplexers.nix) checks
+[tmux](modules/terminal/multiplexers/multiplexers.nix) checks
 `user.hasAspect den.aspects.status-bar` to decide whether to show the clock.
 Read `config` for specific settings such as `config.catppuccin.tmux.enable` so
 per-program overrides still work.

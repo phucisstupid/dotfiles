@@ -29,18 +29,17 @@ let
       root = ../..;
       fileset = lib.fileset.unions paths;
     };
+  shellScripts = lib.fileset.fileFilter (file: file.hasExt "sh");
   launcherSrc = checkSource [
     ../../dotfiles
     ../../tests/dotfiles-host.sh
   ];
   automountSrc = checkSource [
-    ../../modules/aspects/desktop/_automount.sh
+    (shellScripts ../desktop/wayland-services)
     ../../tests/automount.sh
   ];
   tmuxScriptsSrc = checkSource [
-    ../../modules/aspects/terminal/_tmux-battery.sh
-    ../../modules/aspects/terminal/_tmux-keybindings.sh
-    ../../modules/aspects/terminal/_sesh.sh
+    (shellScripts ../terminal/multiplexers)
     ../../tests/tmux-scripts.sh
   ];
 in
@@ -62,14 +61,10 @@ in
           in
           {
             automount-script = pkgs.runCommand "automount-script-check" { } ''
-              ${dash} -n ${automountSrc}/modules/aspects/desktop/_automount.sh
               AUTOMOUNT_SHELL=${dash} ${dash} ${automountSrc}/tests/automount.sh
               touch "$out"
             '';
             tmux-scripts = pkgs.runCommand "tmux-scripts-check" { } ''
-              ${dash} -n ${tmuxScriptsSrc}/modules/aspects/terminal/_tmux-battery.sh
-              ${dash} -n ${tmuxScriptsSrc}/modules/aspects/terminal/_tmux-keybindings.sh
-              ${dash} -n ${tmuxScriptsSrc}/modules/aspects/terminal/_sesh.sh
               TMUX_TEST_SHELL=${dash} ${dash} ${tmuxScriptsSrc}/tests/tmux-scripts.sh
               touch "$out"
             '';

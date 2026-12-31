@@ -6,10 +6,15 @@ test_dir=$(cd "$test_dir" && pwd -P)
 trap 'rm -rf "$test_dir"' EXIT
 
 repo=$(cd "$(dirname "$0")/.." && pwd -P)
+scripts="$repo/modules/terminal/multiplexers"
 shell_bin=${TMUX_TEST_SHELL:-$(command -v sh)}
-battery_script="$repo/modules/aspects/terminal/_tmux-battery.sh"
-keys_script="$repo/modules/aspects/terminal/_tmux-keybindings.sh"
-sesh_script="$repo/modules/aspects/terminal/_sesh.sh"
+battery_script="$scripts/_tmux-battery.sh"
+keys_script="$scripts/_tmux-keybindings.sh"
+sesh_script="$scripts/_sesh.sh"
+
+for script in "$battery_script" "$keys_script" "$sesh_script"; do
+	"$shell_bin" -n "$script"
+done
 
 stub_dir="$test_dir/stubs"
 state_dir="$test_dir/state"

@@ -1,6 +1,6 @@
 # Secrets management with sops-nix
 
-`den.aspects.secrets` (`modules/aspects/system/secrets.nix`) is an opt-in Den
+`den.aspects.secrets` (`modules/system/secrets.nix`) is an opt-in Den
 aspect powered by [`sops-nix`](https://github.com/Mic92/sops-nix) and `age`. It
 wires `sops-nix` for NixOS, nix-darwin, and Home Manager, installs `sops` and
 `age`, and requires no encrypted files until you declare secrets.
